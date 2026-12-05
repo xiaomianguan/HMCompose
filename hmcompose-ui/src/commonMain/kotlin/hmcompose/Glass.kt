@@ -1,0 +1,176 @@
+package hmcompose
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import kotlin.math.ceil
+
+/**
+ * Appearance of a HarmonyOS immersive-material surface.
+ *
+ * Values come from the HarmonyOS 7 HDS tab pattern (`lgb_blur_radius_default` 40vp,
+ * `point_light_color`, `background_color_floating_smooth`) and from measurements of the
+ * `ImmersiveMaterial(REGULAR)` floating tab bar rendered by the HarmonyOS 7 emulator: over a
+ * colorful backdrop the bar resolves to the blurred content mixed with ~65% white and a ~1.25×
+ * saturation boost, edged with a bright 1px rim and a wide, faint drop shadow.
+ */
+@Immutable
+data class HmGlassMaterial(
+    val blurRadius: Dp,
+    val saturation: Float,
+    /** Color laid over the blurred backdrop. */
+    val overlay: Color,
+    /** Fill used when no backdrop is available (or blur is unsupported). */
+    val fallback: Color,
+    val rim: Brush,
+    val rimWidth: Dp,
+    val shadowColor: Color,
+    val shadowRadius: Dp,
+    val shadowOffset: Dp,
+)
+
+object HmGlassDefaults {
+    /** `uiMaterial.ImmersiveStyle.REGULAR`, used by floating tab bars and title-bar buttons. */
+    @Composable
+    fun regular(dark: Boolean = HmTheme.dark) = if (dark) {
+        HmGlassMaterial(
+            blurRadius = 40.dp,
+            saturation = 1.25f,
+            overlay = Color(0xA6303131),
+            fallback = Color(0xF2303131),
+            rim = Brush.verticalGradient(listOf(Color(0x4DFFFFFF), Color(0x14FFFFFF), Color(0x29FFFFFF))),
+            rimWidth = 0.7.dp,
+            shadowColor = Color(0x33000000),
+            shadowRadius = 24.dp,
+            shadowOffset = 4.dp,
+        )
+    } else {
+        HmGlassMaterial(
+            blurRadius = 40.dp,
+            saturation = 1.25f,
+            overlay = Color(0xA6FFFFFF),
+            fallback = Color(0xF2F1F3F5),
+            rim = Brush.verticalGradient(listOf(Color.White, Color(0xB3FFFFFF), Color.White)),
+            rimWidth = 0.7.dp,
+            shadowColor = Color(0x1F000000),
+            shadowRadius = 24.dp,
+            shadowOffset = 4.dp,
+        )
+    }
+
+    /** Lighter variant for small controls (switch tracks, chips) placed on imagery. */
+    @Composable
+    fun thin(dark: Boolean = HmTheme.dark) = regular(dark).copy(
+        blurRadius = 20.dp,
+        overlay = if (dark) Color(0x4D303131) else Color(0x40FFFFFF),
+        shadowColor = Color.Transparent,
+    )
+}
+
+/**
+ * A glass surface. With a [backdrop] it samples and blurs the content recorded by
+ * [hmBackdrop]; without one it falls back to the opaque floating color.
+ */
+@Composable
+fun HmGlass(
+    backdrop: HmBackdropState?,
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(24.dp),
+    material: HmGlassMaterial = HmGlassDefaults.regular(),
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val sample = rememberGraphicsLayer()
+    val cache = remember { SampleCache() }
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    val shadow = if (material.shadowColor.alpha > 0f) {
+        Modifier.dropShadow(shape, Shadow(material.shadowRadius, material.shadowColor, offset = DpOffset(0.dp, material.shadowOffset)))
+    } else {
+        Modifier
+    }
+    val surface = if (backdrop == null) {
+        Modifier.background(material.fallback, shape)
+    } else {
+        Modifier
+            .onGloballyPositioned { origin = it.positionInRoot() }
+            .drawBehind {
+                val version = backdrop.version // redraw whenever the backdrop is re-recorded
+                val radius = material.blurRadius.toPx()
+                val pad = ceil(radius * 2).toInt()
+                val dx = backdrop.origin.x - origin.x
+                val dy = backdrop.origin.y - origin.y
+                // Re-record (and so re-blur) only when what lies beneath actually changed. While a
+                // glass surface scrolls together with its backdrop the cached sample is reused, which
+                // keeps the blur off the render thread's per-frame work.
+                val key = SampleKey(version, dx, dy, size.width, size.height, radius, material.saturation)
+                if (key != cache.key) {
+                    cache.key = key
+                    sample.renderEffect = if (radius > 0f) BlurEffect(radius, radius, TileMode.Clamp) else null
+                    sample.colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(material.saturation) })
+                    sample.topLeft = IntOffset(-pad, -pad)
+                    val area = IntSize(ceil(size.width).toInt() + pad * 2, ceil(size.height).toInt() + pad * 2)
+                    sample.record(area) {
+                        translate(dx + pad, dy + pad) {
+                            drawLayer(backdrop.layer)
+                        }
+                    }
+                }
+                val clip = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawBehind)) }
+                clipPath(clip) {
+                    drawLayer(sample)
+                    drawRect(material.overlay)
+                }
+            }
+    }
+    Box(
+        modifier.then(shadow).then(surface).clip(shape).border(material.rimWidth, material.rim, shape),
+        content = content,
+    )
+}
+
+private data class SampleKey(
+    val version: Int,
+    val dx: Float,
+    val dy: Float,
+    val width: Float,
+    val height: Float,
+    val radius: Float,
+    val saturation: Float,
+)
+
+private class SampleCache {
+    var key: SampleKey? = null
+}

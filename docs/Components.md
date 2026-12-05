@@ -1,0 +1,437 @@
+**English** | [简体中文](Components.zh-CN.md)
+
+# Component reference
+
+All components are in the `hmcompose` package and must be used inside `HmTheme`. Sizes are in vp (dp) unless noted. The ArkUI component each one reproduces is given in parentheses. Measured details are in the [verification report](Verification.md).
+
+- [Foundation](#foundation)
+- [Buttons and selection](#buttons-and-selection)
+- [Input](#input)
+- [Pickers](#pickers)
+- [Lists](#lists)
+- [Navigation](#navigation)
+- [Feedback](#feedback)
+- [Overlays](#overlays)
+- [Glass and motion](#glass-and-motion)
+
+## Foundation
+
+### HmTheme
+
+```kotlin
+fun HmTheme(
+    dark: Boolean = isSystemInDarkTheme(),
+    colors: HmColors = if (dark) hmDarkColors() else hmLightColors(),
+    typography: HmTypography = /* HarmonyOS Sans */,
+    icons: HmIconSet = /* current, HM Symbol at the root */,
+    content: @Composable () -> Unit,
+)
+```
+
+Provides colors, typography, icons, HarmonyOS overscroll, and the overlay host. See the [guide](Guide.md#theme).
+
+### HmText
+
+```kotlin
+fun HmText(text: String, modifier: Modifier = Modifier, style: TextStyle = HmTheme.typography.body,
+    color: Color = HmTheme.colors.text, maxLines: Int = Int.MAX_VALUE)
+```
+
+Text in HarmonyOS Sans with ellipsis overflow.
+
+### HmIcon
+
+```kotlin
+fun HmIcon(icon: HmIcon, description: String?, modifier: Modifier = Modifier,
+    tint: Color = HmTheme.colors.secondaryText, size: Dp = 24.dp)
+```
+
+Draws a semantic icon with the current `HmIconSet` (HM Symbol by default). Back and chevron icons mirror in right-to-left layouts.
+
+### HmDivider
+
+```kotlin
+fun HmDivider(modifier: Modifier = Modifier)
+```
+
+ArkUI `Divider`: a 1px hairline in `comp_divider` (#33000000).
+
+### HmCard
+
+```kotlin
+fun HmCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit)
+```
+
+A 20vp-radius card in `comp_background_list_card`.
+
+### HmBadge
+
+```kotlin
+fun HmBadge(text: String?, modifier: Modifier = Modifier)
+```
+
+ArkUI `Badge`: a 6vp dot when `text` is null or empty, otherwise a 16vp pill with 10vp text in `warning` red.
+
+## Buttons and selection
+
+### HmButton
+
+```kotlin
+enum class HmButtonStyle { Filled, Tonal, Text }
+
+fun HmButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
+    style: HmButtonStyle = HmButtonStyle.Filled, small: Boolean = false, destructive: Boolean = false)
+```
+
+ArkUI `Button`: a 40vp capsule (28vp when `small`) with 16vp padding (8vp small) and medium text. `Filled` uses the brand color, `Tonal` the `subtle` fill, `Text` no fill. `destructive` uses the warning color. Pressing blends `interactive_pressed` over the button. The layout size is the visible size, with no larger touch box.
+
+### HmIconButton
+
+```kotlin
+fun HmIconButton(icon: HmIcon, description: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true)
+```
+
+A 48vp circular icon button.
+
+### HmToggleButton
+
+```kotlin
+fun HmToggleButton(text: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier, enabled: Boolean = true)
+```
+
+ArkUI `Toggle({ type: ToggleType.Button })`: a 28vp capsule with 8vp padding; brand at 20% (40% dark) when checked.
+
+### HmCheckbox, HmRadioButton
+
+```kotlin
+fun HmCheckbox(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true)
+fun HmRadioButton(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true)
+```
+
+ArkUI `Checkbox` and `Radio`: 20vp circles that fill with the brand color and show a white check or dot. They occupy 29.33 × 48vp, like ArkUI's layout box.
+
+### HmSwitch
+
+```kotlin
+fun HmSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier,
+    enabled: Boolean = true, glassBackdrop: HmBackdropState? = null)
+```
+
+ArkUI `Toggle({ type: ToggleType.Switch })`: a 36 × 20vp track with a 16vp thumb, occupying 40.67 × 48vp. With `glassBackdrop`, the track is drawn as thin glass over that content.
+
+### HmChip
+
+```kotlin
+enum class HmChipSize { Normal, Small }
+
+fun HmChip(text: String, modifier: Modifier = Modifier, selected: Boolean = false, size: HmChipSize = HmChipSize.Normal,
+    enabled: Boolean = true, onClose: (() -> Unit)? = null, onClick: (() -> Unit)? = null)
+```
+
+ArkUI advanced `Chip`: 36vp (normal) or 28vp (small) capsules with 16vp or 12vp padding, a #0C000000 fill (brand when selected), and a 14fp label (medium when selected). The close icon follows the label when `onClose` is set; ArkUI shows it by default.
+
+### HmProgressButton
+
+```kotlin
+fun HmProgressButton(progress: Float, text: String, modifier: Modifier = Modifier, width: Dp = 160.dp,
+    enabled: Boolean = true, onClick: () -> Unit = {})
+```
+
+ArkUI advanced `ProgressButton`: a 28vp capsule with a 1vp brand border; `progress` (0–100) fills from the start in brand at 20%, animating over 300ms. The 12fp label is centered.
+
+### HmSegmentButton
+
+```kotlin
+enum class HmSegmentStyle { Tab, Capsule }
+
+fun HmSegmentButton(items: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier, style: HmSegmentStyle = HmSegmentStyle.Tab)
+```
+
+ArkUI advanced `SegmentButton` (single selection). `Tab` shows a white pill on a gray track; `Capsule` a brand pill with white text. The pill slides with ArkUI's `springMotion(0.347, 0.99)`.
+
+### HmRating
+
+```kotlin
+fun HmRating(rating: Int, starDescription: (Int) -> String, modifier: Modifier = Modifier,
+    stars: Int = 5, onRatingChange: ((Int) -> Unit)? = null)
+```
+
+ArkUI `Rating` with whole-star steps. Read-only when `onRatingChange` is null.
+
+### HmCounter
+
+```kotlin
+fun HmCounter(value: Int, onValueChange: (Int) -> Unit, decreaseDescription: String, increaseDescription: String,
+    modifier: Modifier = Modifier, range: IntRange = 0..99)
+```
+
+ArkUI `Counter`: decrease and increase buttons around the value, disabled at the ends of `range`.
+
+## Input
+
+### HmTextField
+
+```kotlin
+fun HmTextField(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier,
+    placeholder: String = "", enabled: Boolean = true, singleLine: Boolean = true, search: Boolean = false)
+```
+
+ArkUI `TextInput` (single line), `TextArea` (`singleLine = false`, give it a height), and `Search` (`search = true`). Fields are 40vp tall with a 20vp radius, a #0C000000 fill, 16×8vp padding, 16fp text, and a `font_secondary` placeholder. Search occupies 56vp with the 40vp field centered and a 16vp search icon 12vp from the start.
+
+### HmSelect
+
+```kotlin
+fun HmSelect(options: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier, placeholder: String = "")
+```
+
+ArkUI `Select`: a white 40vp capsule with a shadow, the value in 16fp medium, and a dropdown triangle. Opens an `HmDropdownMenu`; the selected option is tinted.
+
+### HmSlider
+
+```kotlin
+fun HmSlider(value: Float, onValueChange: (Float) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true)
+```
+
+ArkUI `Slider` (outset style): a 4vp track inset 8vp at each end, a brand fill, and a 16vp white thumb. `value` is 0–1.
+
+## Pickers
+
+### HmTextPicker
+
+```kotlin
+fun HmTextPicker(options: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier, loop: Boolean = true)
+```
+
+ArkUI `TextPicker`: a 200vp wheel showing five options, with a 56vp selection band between two hairlines. The selected option is 20fp brand; others shrink and fade toward the edges. Drags move the wheel directly; on release it moves on a spring to the option ArkUI's friction would reach. It loops by default, like ArkUI.
+
+### HmTimePicker
+
+```kotlin
+fun HmTimePicker(hour: Int, minute: Int, onChange: (hour: Int, minute: Int) -> Unit, modifier: Modifier = Modifier)
+```
+
+ArkUI `TimePicker` in 12-hour format: hour, minute, and AM/PM columns. `hour` is 0–23.
+
+### HmDatePicker
+
+```kotlin
+fun HmDatePicker(year: Int, month: Int, day: Int, onChange: (year: Int, month: Int, day: Int) -> Unit,
+    modifier: Modifier = Modifier, years: IntRange = 2000..2050)
+```
+
+ArkUI `DatePicker` with month, day, and year columns (en-US order). `month` is 1–12. The columns do not loop, matching the emulator.
+
+### HmPickerColumn
+
+```kotlin
+fun HmPickerColumn(options: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier, wrap: Boolean = false)
+```
+
+The wheel column the pickers are built from. Use it to compose custom multi-column pickers.
+
+## Lists
+
+### HmListGroup
+
+```kotlin
+fun HmListGroup(modifier: Modifier = Modifier, dividerInset: Dp = 12.dp,
+    dividerColor: Color = HmTheme.colors.divider, content: @Composable () -> Unit)
+```
+
+ArkUI `ListItemGroup` styled as a card: 20vp radius, 4vp inner padding, `comp_background_list_card` fill, and 0.5vp dividers inset 12vp between children (placed at fractional pixels, like ArkUI).
+
+### HmListItem
+
+```kotlin
+fun HmListItem(title: String, modifier: Modifier = Modifier, subtitle: String? = null, value: String? = null,
+    leading: (@Composable () -> Unit)? = null, trailing: (@Composable () -> Unit)? = null,
+    arrow: Boolean? = null, onClick: (() -> Unit)? = null)
+```
+
+HDS `ComposeListItem`: at least 48vp tall (64vp with a subtitle), 12vp padding, a 16fp medium title, a 14fp secondary subtitle and value, and a navigation arrow. `arrow` defaults to showing on clickable rows without a `trailing` control.
+
+### HmSubHeader
+
+```kotlin
+fun HmSubHeader(title: String, modifier: Modifier = Modifier, action: String? = null, onAction: (() -> Unit)? = null)
+```
+
+ArkUI advanced `SubHeader`: a 56vp section header with an 18fp bold title and an optional text-and-arrow action.
+
+## Navigation
+
+### HmTitleBar
+
+```kotlin
+enum class HmTitleMode { Full, Mini }
+data class HmTitleBarMenu(val icon: HmIcon, val label: String, val onClick: () -> Unit)
+
+fun HmTitleBar(title: String, modifier: Modifier = Modifier, mode: HmTitleMode = HmTitleMode.Full,
+    onBack: (() -> Unit)? = null, menus: List<HmTitleBarMenu> = emptyList(), backdrop: HmBackdropState? = null)
+```
+
+ArkUI `Navigation` title. `Full` is 112vp with a 30fp bold title under a 56vp row of 40vp menu buttons; `Mini` is a single 56vp row with a 20fp title. As in ArkUI, the title does not collapse on scroll.
+
+### HmTitleBarButton
+
+```kotlin
+fun HmTitleBarButton(icon: HmIcon, description: String, onClick: () -> Unit, modifier: Modifier = Modifier,
+    enabled: Boolean = true, backdrop: HmBackdropState? = null)
+```
+
+The 40vp circular glass button used in title bars.
+
+### HmBottomTabs
+
+```kotlin
+data class HmNavigationItem(val label: String, val icon: HmIcon)
+
+fun HmBottomTabs(items: List<HmNavigationItem>, selectedIndex: Int, onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier, maskColor: Color = HmTheme.colors.background,
+    content: @Composable (PaddingValues) -> Unit)
+```
+
+ArkUI `Tabs` with `BarPosition.End`, `barOverlap(true)`, and `barFloatingStyle` with `ImmersiveMaterial`. The content is recorded as the bar's glass backdrop and fades into `maskColor` behind the bar; `content` receives padding that clears the bar.
+
+### HmFloatingTabBar
+
+```kotlin
+fun HmFloatingTabBar(items: List<HmNavigationItem>, selectedIndex: Int, onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier, backdrop: HmBackdropState? = null,
+    material: HmGlassMaterial = HmGlassDefaults.regular())
+```
+
+The floating glass bar on its own. It is 56vp tall and `80vp × n + 8vp` wide (full width from four tabs, with 16vp margins). Pressing shrinks the bar slightly, colors switch instantly, and the selected symbol plays the HM Symbol bounce. `HmBottomTabsDefaults` exposes its dimensions.
+
+### HmTabBar
+
+```kotlin
+fun HmTabBar(labels: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier, containerColor: Color = HmTheme.colors.surface)
+```
+
+Top tabs (`SubTabBarStyle`) with a sliding underline.
+
+### HmTabs
+
+```kotlin
+fun HmTabs(labels: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier)
+```
+
+Equal-width rounded tab buttons, used for in-page switching.
+
+### HmSwiper
+
+```kotlin
+fun HmSwiper(state: PagerState, pageDescription: (Int) -> String, modifier: Modifier = Modifier,
+    page: @Composable BoxScope.(Int) -> Unit)
+```
+
+ArkUI `Swiper` with its dot indicator; the selected dot stretches into a pill.
+
+### HmStepper
+
+```kotlin
+fun HmStepper(step: Int, steps: Int, backLabel: String, nextLabel: String, onStepChange: (Int) -> Unit,
+    modifier: Modifier = Modifier, content: @Composable (Int) -> Unit)
+```
+
+ArkUI `Stepper`: step content with back and next actions.
+
+## Feedback
+
+### HmProgress
+
+```kotlin
+fun HmProgress(value: Float, modifier: Modifier = Modifier, circular: Boolean = false)
+```
+
+ArkUI `Progress`. Linear: a 4vp track with a brand fill. `circular = true`: a 72vp ring with a gradient (light to dark blue) whose rounded start cap stays light. `value` is 0–1; changes animate.
+
+### HmLoadingProgress
+
+```kotlin
+fun HmLoadingProgress(modifier: Modifier = Modifier, size: Dp = 32.dp,
+    color: Color = if (HmTheme.dark) Color(0x99FFFFFF) else Color(0xFF666666))
+```
+
+ArkUI `LoadingProgress`: a comet orbiting a ring on a tilted 3D path, ported from the ArkUI engine and matched to the emulator frame by frame. In dark mode with the default color, the ring glows like HarmonyOS.
+
+### HmToastHost
+
+```kotlin
+fun rememberHmToastState(): HmToastState     // HmToastState.show(text, durationMillis = 1500)
+fun HmToastHost(state: HmToastState)
+```
+
+ArkUI `promptAction.showToast`: a light pill (36vp minimum height) 80vp above the navigation area, fading in and out.
+
+## Overlays
+
+### HmAlertDialog
+
+```kotlin
+data class HmDialogButton(val text: String, val onClick: () -> Unit, val destructive: Boolean = false)
+
+fun HmAlertDialog(visible: Boolean, onDismissRequest: () -> Unit, title: String? = null, message: String? = null,
+    buttons: List<HmDialogButton> = emptyList(), content: (@Composable ColumnScope.() -> Unit)? = null)
+```
+
+ArkUI `showAlertDialog`: a 32vp-radius card 16vp from the screen edges over a #33000000 mask. Text sits on fixed baselines; a single-line message is centered. It opens from 0.4× on a spring that overshoots slightly, growing from just below the card, and closes by shrinking and fading. Tapping a button calls its action and then `onDismissRequest`.
+
+### HmBottomSheet
+
+```kotlin
+enum class HmSheetSize { Medium, Large }
+
+fun HmBottomSheet(visible: Boolean, onDismissRequest: () -> Unit, title: String? = null,
+    size: HmSheetSize = HmSheetSize.Medium, content: @Composable ColumnScope.() -> Unit)
+```
+
+ArkUI `bindSheet`: 60% (`Medium`) or 90% (`Large`) of the window, 32vp top corners, a 56vp header with a 20vp bold title and a 40vp close button, sliding up on ArkUI's critically damped spring.
+
+### HmDropdownMenu
+
+```kotlin
+data class HmMenuItem(val text: String, val onClick: () -> Unit, val enabled: Boolean = true)
+
+fun HmDropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, items: List<HmMenuItem>,
+    modifier: Modifier = Modifier, selectedIndex: Int = -1)
+```
+
+ArkUI `Menu` / `bindMenu`. Place it in a `Box` with its anchor. It opens 8vp below the anchor, start-aligned, at least 144vp wide, with a 20vp radius and 48vp items, growing from the anchor corner on ArkUI's menu spring.
+
+### HmOverlay
+
+```kotlin
+fun HmOverlay(content: @Composable () -> Unit)
+```
+
+Shows `content` above the whole window while it is composed. The building block for the overlays above.
+
+## Glass and motion
+
+### HmGlass
+
+```kotlin
+fun rememberHmBackdrop(): HmBackdropState
+fun Modifier.hmBackdrop(state: HmBackdropState): Modifier
+
+fun HmGlass(backdrop: HmBackdropState?, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(24.dp),
+    material: HmGlassMaterial = HmGlassDefaults.regular(), content: @Composable BoxScope.() -> Unit)
+```
+
+Immersive glass that blurs the content recorded by `hmBackdrop`. `HmGlassMaterial` holds the blur radius, saturation, overlay and fallback colors, rim, and shadow; `HmGlassDefaults.regular()` and `.thin()` provide the HarmonyOS presets. See the [guide](Guide.md#glass).
+
+### HmOverscroll and HmScrollDefaults
+
+`HmOverscroll.Factory` is the ArkUI spring edge effect, installed by `HmTheme`. `HmScrollDefaults.flingBehavior()` is ArkUI's fling (exponential decay). See the [guide](Guide.md#scrolling).
+
+### HmSymbolEffects
+
+`HmSymbolEffects.bounce(animatable)` and `rememberHmSymbolBounce(trigger)` play the HM Symbol bounce effect.

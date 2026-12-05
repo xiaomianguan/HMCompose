@@ -1,0 +1,462 @@
+package hmcompose
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.rememberTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalContext
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.currentCompositionLocalContext
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.LastBaseline
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.dialog
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.dp
+import kotlin.math.sqrt
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+// ---------------------------------------------------------------------------------------------
+// Overlay host
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Root layer for dialogs, sheets and toasts. [HmTheme] installs one around its content, so overlays
+ * cover the whole window (status bar included, as on HarmonyOS) without a separate platform window.
+ */
+@Stable
+class HmOverlayHost internal constructor() {
+    internal val layers = mutableStateListOf<HmOverlayLayer>()
+}
+
+internal class HmOverlayLayer {
+    var content: @Composable () -> Unit by mutableStateOf({})
+    var locals: CompositionLocalContext? by mutableStateOf(null)
+}
+
+internal val LocalHmOverlayHost = staticCompositionLocalOf<HmOverlayHost?> { null }
+
+@Composable
+internal fun HmOverlayRoot(content: @Composable () -> Unit) {
+    if (LocalHmOverlayHost.current != null) {
+        content()
+        return
+    }
+    val host = remember { HmOverlayHost() }
+    CompositionLocalProvider(LocalHmOverlayHost provides host) {
+        Box(propagateMinConstraints = true) {
+            content()
+            host.layers.forEach { layer ->
+                val locals = layer.locals
+                Box(Modifier.matchParentSize()) {
+                    if (locals != null) CompositionLocalProvider(locals) { layer.content() } else layer.content()
+                }
+            }
+        }
+    }
+}
+
+/** Shows [content] above everything in the nearest [HmTheme] for as long as this is composed. */
+@Composable
+fun HmOverlay(content: @Composable () -> Unit) {
+    val host = LocalHmOverlayHost.current ?: error("HmOverlay requires an enclosing HmTheme")
+    val layer = remember { HmOverlayLayer() }
+    layer.content = content
+    layer.locals = currentCompositionLocalContext
+    DisposableEffect(host) {
+        host.layers += layer
+        onDispose { host.layers -= layer }
+    }
+}
+
+/** Keeps an overlay composed while its exit animation runs. */
+@Composable
+private fun AnimatedOverlay(visible: Boolean, content: @Composable (MutableTransitionState<Boolean>) -> Unit) {
+    val state = remember { MutableTransitionState(false) }
+    state.targetState = visible
+    if (state.currentState || state.targetState || !state.isIdle) {
+        HmOverlay { content(state) }
+    }
+}
+
+/** ArkUI `Curves.FRICTION`, the default curve of dialog and toast transitions. */
+private val Friction = CubicBezierEasing(0.2f, 0f, 0.2f, 1f)
+
+@Composable
+private fun Scrim(alpha: Float, onClick: (() -> Unit)?) {
+    val dark = HmTheme.dark
+    Box(
+        Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha }
+            .background(if (dark) Color(0x66000000) else Color(0x33000000))
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClick)
+                } else Modifier,
+            ),
+    )
+}
+
+// ---------------------------------------------------------------------------------------------
+// Alert dialog
+// ---------------------------------------------------------------------------------------------
+
+data class HmDialogButton(val text: String, val onClick: () -> Unit, val destructive: Boolean = false)
+
+/**
+ * ArkUI `AlertDialog` (`showAlertDialog`). Measured on HarmonyOS 7: 16vp side margins (328vp on a
+ * 360vp screen, max 400vp), centered in the window, 32vp radius, translucent light material (#F3F5F4)
+ * with a 1vp light rim and soft shadow over a #33000000 mask. Baselines sit 35.3vp (20fp bold title),
+ * 71.3vp (16fp message) and 108.7vp (16fp medium text buttons) from the top, with 30vp below the
+ * buttons; two buttons are split by a 1×24vp divider. A single-line message is centered, longer
+ * ones start-aligned. Motion is described below the function.
+ */
+@Composable
+fun HmAlertDialog(
+    visible: Boolean,
+    onDismissRequest: () -> Unit,
+    title: String? = null,
+    message: String? = null,
+    buttons: List<HmDialogButton> = emptyList(),
+    content: (@Composable ColumnScope.() -> Unit)? = null,
+) {
+    OverlayLifetime(visible) { shown, onExited ->
+        val scale = remember { Animatable(DialogEnterScale) }
+        val alpha = remember { Animatable(0f) }
+        val mask = remember { Animatable(0f) }
+        var exiting by remember { mutableStateOf(false) }
+        LaunchedEffect(shown) {
+            if (shown) {
+                exiting = false
+                launch { mask.animateTo(1f, tween(150, easing = LinearEasing)) }
+                launch { alpha.animateTo(1f, tween(50, easing = LinearEasing)) }
+                scale.animateTo(1f, spring(DialogSpringDampingRatio, DialogSpringStiffness))
+            } else {
+                exiting = true
+                val maskOut = launch { mask.animateTo(0f, tween(120, easing = Friction)) }
+                launch { scale.animateTo(0.85f, tween(75, easing = EaseIn)) }
+                alpha.animateTo(0f, tween(75, easing = EaseIn))
+                maskOut.join()
+                onExited()
+            }
+        }
+        Box(Modifier.fillMaxSize()) {
+            Scrim(mask.value, onDismissRequest)
+            DialogCard(
+                Modifier.align(Alignment.Center).graphicsLayer {
+                    this.alpha = alpha.value
+                    scaleX = scale.value
+                    scaleY = scale.value
+                    // Opening grows from just below the dialog (pivot ≈1.1× its height from the top);
+                    // closing shrinks about the center.
+                    transformOrigin = if (exiting) TransformOrigin.Center else TransformOrigin(0.5f, 1.1f)
+                },
+                title, message, buttons, onDismissRequest, content,
+            )
+        }
+    }
+}
+
+/*
+ * Dialog motion measured on the HarmonyOS 7 emulator (60fps recordings of `showAlertDialog`, two
+ * dialog heights): it opens from 0.4× on an underdamped spring (overshoot ≈3.4%, settled ≈450ms;
+ * best fit stiffness 175 / damping 18, rms 1.3%) about a pivot 1.1× its height below its top, while
+ * the mask fades in linearly over ≈150ms. It closes by shrinking to ≈0.85× about its center and
+ * fading out within ≈75ms (ease-in), the mask clearing over ≈120ms. The `dialog_scale_start` 0.85 /
+ * 250ms tokens do not describe what HarmonyOS 7 renders.
+ */
+private const val DialogEnterScale = 0.4f
+private const val DialogSpringStiffness = 175f
+private val DialogSpringDampingRatio = 18f / (2f * sqrt(175f))
+private val EaseIn = CubicBezierEasing(0.4f, 0f, 1f, 1f)
+
+/** Keeps an overlay composed after [visible] turns false until its content calls `onExited`. */
+@Composable
+private fun OverlayLifetime(visible: Boolean, content: @Composable (shown: Boolean, onExited: () -> Unit) -> Unit) {
+    var present by remember { mutableStateOf(visible) }
+    LaunchedEffect(visible) { if (visible) present = true }
+    if (visible || present) HmOverlay { content(visible) { present = false } }
+}
+
+@Composable
+private fun DialogCard(
+    modifier: Modifier,
+    title: String?,
+    message: String?,
+    buttons: List<HmDialogButton>,
+    onDismissRequest: () -> Unit,
+    content: (@Composable ColumnScope.() -> Unit)?,
+) {
+    val colors = HmTheme.colors
+    val dark = HmTheme.dark
+    val density = LocalDensity.current
+    val shape = RoundedCornerShape(32.dp)
+    Column(
+        modifier.padding(horizontal = 16.dp).widthIn(max = 400.dp).fillMaxWidth()
+            .semantics { dialog() }
+            .dropShadow(shape, Shadow(32.dp, Color(if (dark) 0x40000000 else 0x1A000000), offset = DpOffset(0.dp, 8.dp)))
+            .clip(shape)
+            .background(if (dark) Color(0xFF1F1F1F) else Color(0xFFF3F5F4))
+            .border(1.dp, Color.White.copy(alpha = if (dark) 0.36f else 0.7f), shape)
+            .clickable(remember { MutableInteractionSource() }, indication = null) {}
+            .padding(horizontal = 24.dp),
+    ) {
+        var last = 0.dp
+        fun Modifier.baseline(at: Dp): Modifier {
+            val m = baselineSlot(at - last)
+            last = at
+            return m
+        }
+        if (title != null) {
+            HmText(
+                title,
+                Modifier.fillMaxWidth().baseline(35.3.dp),
+                style = HmTheme.typography.body.copy(
+                    fontSize = with(density) { 20.dp.toSp() },
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                ),
+                color = colors.text,
+                maxLines = 2,
+            )
+        }
+        if (message != null) {
+            var singleLine by remember(message) { mutableStateOf(true) }
+            androidx.compose.foundation.text.BasicText(
+                message,
+                Modifier.fillMaxWidth().baseline(if (title != null) 71.3.dp else 35.3.dp),
+                style = HmTheme.typography.body.copy(
+                    color = colors.text,
+                    fontFamily = HmTheme.typography.fontFamily,
+                    textAlign = if (singleLine) TextAlign.Center else TextAlign.Start,
+                ),
+                onTextLayout = { singleLine = it.lineCount <= 1 },
+            )
+        }
+        content?.invoke(this)
+        if (buttons.isNotEmpty()) {
+            Row(
+                Modifier.fillMaxWidth().layout { m, c ->
+                    // Buttons span the card minus 8vp each side (content padding is 24vp): widen by 16vp per side.
+                    val extra = 32.dp.roundToPx()
+                    val p = m.measure(c.copy(maxWidth = c.maxWidth + extra, minWidth = c.minWidth + extra))
+                    layout(c.maxWidth, p.height) { p.place(-extra / 2, 0) }
+                },
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                buttons.forEachIndexed { index, button ->
+                    if (index > 0) {
+                        Box(Modifier.padding(bottom = 24.dp).width(1.dp).height(24.dp).background(colors.divider))
+                    }
+                    Box(
+                        Modifier.weight(1f).clip(RoundedCornerShape(20.dp))
+                            .clickable(role = Role.Button) {
+                                button.onClick()
+                                onDismissRequest()
+                            },
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        HmText(
+                            button.text,
+                            Modifier.baselineSlot(108.7.dp - last, trailing = 30.dp),
+                            style = HmTheme.typography.body.copy(fontWeight = FontWeight.Medium),
+                            color = if (button.destructive) colors.danger else colors.brand,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        } else {
+            Box(Modifier.height(24.dp))
+        }
+    }
+}
+
+/**
+ * Places the first baseline [distance] below the top and ends the layout [trailing] below the last
+ * baseline, ignoring the font's ascent/descent (ArkUI dialog content is laid out on fixed baselines).
+ */
+private fun Modifier.baselineSlot(distance: Dp, trailing: Dp = 0.dp): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints.copy(minHeight = 0))
+    val first = placeable[FirstBaseline].takeIf { it != AlignmentLine.Unspecified } ?: placeable.height
+    val lastLine = placeable[LastBaseline].takeIf { it != AlignmentLine.Unspecified } ?: first
+    val top = distance.roundToPx()
+    layout(placeable.width, top + (lastLine - first) + trailing.roundToPx()) { placeable.place(0, top - first) }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Toast
+// ---------------------------------------------------------------------------------------------
+
+@Stable
+class HmToastState internal constructor() {
+    internal var message by mutableStateOf<String?>(null)
+    internal var durationMillis by mutableStateOf(1500L)
+    internal var serial by mutableStateOf(0)
+
+    /** Shows [text]; ArkUI's default `showToast` duration is 1500ms. */
+    fun show(text: String, durationMillis: Long = 1500) {
+        message = text
+        this.durationMillis = durationMillis
+        serial++
+    }
+}
+
+@Composable
+fun rememberHmToastState(): HmToastState = remember { HmToastState() }
+
+/**
+ * ArkUI `promptAction.showToast`. Measured on HarmonyOS 7: a light material pill (36vp minimum
+ * height, 18vp radius, 16×8vp padding, 14fp `font_primary` text, 260vp max width) whose bottom is
+ * 80vp above the navigation area, fading in and out over the content without a mask.
+ */
+@Composable
+fun HmToastHost(state: HmToastState) {
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(state.serial) {
+        if (state.serial == 0) return@LaunchedEffect
+        visible = true
+        delay(state.durationMillis)
+        visible = false
+    }
+    AnimatedOverlay(visible) { transitionState ->
+        val transition = rememberTransition(transitionState, "Toast")
+        val progress by transition.animateFloat({ tween(250, easing = Friction) }, "Progress") { if (it) 1f else 0f }
+        val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
+        Box(Modifier.fillMaxSize().padding(bottom = bottom + 80.dp), contentAlignment = Alignment.BottomCenter) {
+            val dark = HmTheme.dark
+            Box(
+                Modifier.graphicsLayer { alpha = progress }
+                    .widthIn(max = 260.dp)
+                    .dropShadow(RoundedCornerShape(18.dp), Shadow(8.dp, Color(0x14000000), offset = DpOffset(0.dp, 2.dp)))
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(if (dark) Color(0xFF3A3B3C) else Color(0xFFFEFFFF))
+                    .defaultMinSize(minHeight = 36.dp)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                HmText(state.message.orEmpty(), style = HmTheme.typography.bodyM, color = HmTheme.colors.text)
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Bottom sheet
+// ---------------------------------------------------------------------------------------------
+
+enum class HmSheetSize(internal val fraction: Float) { Medium(0.6f), Large(0.9f) }
+
+/**
+ * ArkUI `bindSheet`. Measured on HarmonyOS 7 (`SheetSize.MEDIUM`): the sheet takes 60% of the
+ * window height, has 32vp top corners, `sheet_background_color` (#F1F3F5), an 8vp top inset and a
+ * 56vp header with the 20vp bold title 16vp from the start and a 40vp #0C000000 close button 16vp
+ * from the end, over a #33000000 mask. It slides up with a spring.
+ */
+@Composable
+fun HmBottomSheet(
+    visible: Boolean,
+    onDismissRequest: () -> Unit,
+    title: String? = null,
+    size: HmSheetSize = HmSheetSize.Medium,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    AnimatedOverlay(visible) { state ->
+        val transition = rememberTransition(state, "Sheet")
+        val progress by transition.animateFloat(
+            { spring(dampingRatio = 1f, stiffness = 328f) }, "Progress",
+        ) { if (it) 1f else 0f }
+        val colors = HmTheme.colors
+        val dark = HmTheme.dark
+        val density = LocalDensity.current
+        Box(Modifier.fillMaxSize()) {
+            Scrim(progress.coerceIn(0f, 1f), onDismissRequest)
+            Column(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(size.fraction)
+                    .graphicsLayer { translationY = this.size.height * (1f - progress) }
+                    .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
+                    .background(if (dark) Color(0xFF202224) else Color(0xFFF1F3F5))
+                    .clickable(remember { MutableInteractionSource() }, indication = null) {}
+                    .padding(top = 8.dp),
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    HmText(
+                        title.orEmpty(),
+                        Modifier.weight(1f),
+                        style = HmTheme.typography.body.copy(
+                            fontSize = with(density) { 20.dp.toSp() },
+                            fontWeight = FontWeight.Bold,
+                        ),
+                        color = colors.text,
+                        maxLines = 1,
+                    )
+                    Box(
+                        Modifier.size(40.dp).clip(CircleShape)
+                            .background(if (dark) Color(0x19FFFFFF) else Color(0x0C000000))
+                            .clickable(role = Role.Button, onClick = onDismissRequest),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        HmIcon(HmIcon.Close, "Close", tint = colors.text, size = 18.dp)
+                    }
+                }
+                content()
+            }
+        }
+    }
+}

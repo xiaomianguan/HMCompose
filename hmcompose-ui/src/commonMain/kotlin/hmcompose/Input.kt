@@ -1,0 +1,231 @@
+package hmcompose
+
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+@Composable
+fun HmTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: String = "",
+    enabled: Boolean = true,
+    singleLine: Boolean = true,
+    search: Boolean = false,
+) {
+    val colors = HmTheme.colors
+    val typography = HmTheme.typography
+    val style = typography.body
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        // ArkUI Search occupies 56vp (`search_height`) with its 40vp field centered.
+        modifier = modifier.then(if (search) Modifier.padding(vertical = 8.dp) else Modifier).alpha(if (enabled) 1f else 0.4f),
+        enabled = enabled,
+        singleLine = singleLine,
+        textStyle = style.copy(color = colors.text, fontFamily = style.fontFamily ?: typography.fontFamily),
+        cursorBrush = SolidColor(colors.link),
+        decorationBox = { input ->
+            Row(
+                // textfield_height 40vp: 24vp content + 8vp vertical padding; search icon 12vp from the start.
+                Modifier.background(colors.subtle, RoundedCornerShape(20.dp))
+                    .defaultMinSize(minHeight = 40.dp)
+                    .padding(horizontal = if (search) 12.dp else 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
+            ) {
+                if (search) HmIcon(HmIcon.Search, null, size = 16.dp)
+                Box(Modifier.weight(1f)) {
+                    if (value.isEmpty()) HmText(placeholder, style = style, color = colors.secondaryText, maxLines = 1)
+                    input()
+                }
+            }
+        },
+    )
+}
+
+private val UnitRange = 0f..1f
+private fun Float.fraction() = if (isNaN()) 0f else coerceIn(UnitRange)
+
+@Composable
+fun HmSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val fraction = value.fraction()
+    val onChange by rememberUpdatedState(onValueChange)
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val colors = HmTheme.colors
+    val gestures = if (!enabled) Modifier else Modifier.pointerInput(rtl) {
+        awaitEachGesture {
+            val down = awaitFirstDown()
+            val inset = 8.dp.toPx().coerceAtMost(size.width / 2f)
+            val travel = (size.width - 2 * inset).coerceAtLeast(1f)
+            fun update(x: Float) {
+                val position = ((x - inset) / travel).fraction()
+                onChange(if (rtl) 1 - position else position)
+            }
+            update(down.position.x)
+            down.consume()
+            do {
+                val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                if (change.isConsumed) break
+                update(change.position.x)
+                change.consume()
+            } while (change.pressed)
+        }
+    }
+    Canvas(
+        modifier.fillMaxWidth().height(40.dp)
+            .alpha(if (enabled) 1f else 0.4f)
+            .semantics {
+                progressBarRangeInfo = ProgressBarRangeInfo(fraction, UnitRange)
+                if (enabled) {
+                    setProgress { requested ->
+                        val target = requested.fraction()
+                        if (target == fraction) false else {
+                            onValueChange(target)
+                            true
+                        }
+                    }
+                } else disabled()
+            }
+            .onKeyEvent { event ->
+                if (!enabled || event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                val delta = when (event.key) {
+                    Key.DirectionRight -> if (rtl) -0.05f else 0.05f
+                    Key.DirectionLeft -> if (rtl) 0.05f else -0.05f
+                    Key.DirectionUp -> 0.05f
+                    Key.DirectionDown -> -0.05f
+                    else -> return@onKeyEvent false
+                }
+                onValueChange((fraction + delta).fraction())
+                true
+            }
+            .focusable(enabled)
+            .then(gestures),
+    ) {
+        val inset = 8.dp.toPx().coerceAtMost(center.x)
+        val start = if (rtl) size.width - inset else inset
+        val end = size.width - start
+        val thumb = Offset(start + (end - start) * fraction, center.y)
+        // ArkUI's visible track (round caps included) spans exactly the thumb's travel.
+        val cap = 2.dp.toPx() * if (rtl) -1f else 1f
+        drawLine(colors.track, Offset(start + cap, center.y), Offset(end - cap, center.y), 4.dp.toPx(), StrokeCap.Round)
+        if (fraction > 0) drawLine(colors.brand, Offset(start + cap, center.y), Offset(maxOf(thumb.x, start + cap), center.y), 4.dp.toPx(), StrokeCap.Round)
+        drawCircle(colors.outline.copy(alpha = 0.15f), inset, thumb + Offset(0f, 1.dp.toPx()))
+        drawCircle(colors.thumb, inset, thumb)
+    }
+}
+
+@Composable
+fun HmProgress(
+    value: Float,
+    modifier: Modifier = Modifier,
+    circular: Boolean = false,
+) {
+    val target = value.fraction()
+    val fraction by animateFloatAsState(
+        target,
+        tween(300, easing = CubicBezierEasing(0.2f, 0f, 0.2f, 1f)),
+        label = "Progress",
+    )
+    val colors = HmTheme.colors
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val dark = HmTheme.dark
+    val progressColor = if (dark) Color(0xFF317AF7) else Color(0xFF007DFF)
+    val ringTrack = if (dark) Color(0x19FFFFFF) else Color(0x0C000000)
+    val ringGradient = if (dark) listOf(Color(0xFF6591BF), Color(0xFF3B61F7))
+    else listOf(Color(0xFF86C1FF), Color(0xFF254FF7))
+    val measure = if (circular) Modifier.size(72.dp) else Modifier.fillMaxWidth().height(4.dp)
+    Canvas(modifier.then(measure).semantics {
+        progressBarRangeInfo = ProgressBarRangeInfo(target, UnitRange)
+    }) {
+        if (circular) {
+            val width = 4.dp.toPx().coerceAtMost(size.minDimension)
+            val diameter = size.minDimension - width
+            val topLeft = center - Offset(diameter / 2, diameter / 2)
+            drawCircle(ringTrack, diameter / 2, style = Stroke(width))
+            if (fraction > 0f && diameter > 0f) {
+                rotate(-90f) {
+                    drawArc(
+                        // Return to the start color before wrapping so the round start cap (drawn just
+                        // before 0°) stays light, as on HarmonyOS; the end cap keeps the end color.
+                        brush = fraction.coerceIn(0.001f, 0.998f).let { end ->
+                            Brush.sweepGradient(
+                                0f to ringGradient.first(),
+                                end to ringGradient.last(),
+                                (end + (1f - end) / 2f) to ringGradient.last(),
+                                1f to ringGradient.first(),
+                                center = center,
+                            )
+                        },
+                        startAngle = 0f,
+                        sweepAngle = fraction * 360f,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = Size(diameter, diameter),
+                        style = Stroke(width, cap = StrokeCap.Round),
+                    )
+                }
+            }
+        } else {
+            val cap = size.height / 2
+            val start = if (rtl) size.width - cap else cap
+            val end = size.width - start
+            drawLine(colors.track, Offset(start, center.y), Offset(end, center.y), size.height, StrokeCap.Round)
+            if (fraction > 0f) {
+                drawLine(progressColor, Offset(start, center.y), Offset(start + (end - start) * fraction, center.y),
+                    size.height, StrokeCap.Round,
+                )
+            }
+        }
+    }
+}

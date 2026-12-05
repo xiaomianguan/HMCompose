@@ -1,0 +1,147 @@
+**English** | [简体中文](Verification.zh-CN.md)
+
+# Verification report
+
+This report records how each component was checked against HarmonyOS 7 and what was measured. Values from the HarmonyOS theme tables and the OpenHarmony source were treated as hypotheses; where HarmonyOS 7 renders something different, the library follows the emulator.
+
+**Reference:** Huawei's Linux emulator (Command Line Tools 26.0.1, phone image HarmonyOS 7.0.0.107, 1080×2340 at 480 dpi, so 1vp = 3px). Compose output is rendered headlessly at the same geometry with `--render` and `--record`. Android checks use a Moto G54 (1080×2400, 120Hz) over ADB. The tools are described in [Tooling](Tooling.md).
+
+**Reading the numbers:** "pixels differ" is the share of pixels whose color differs by more than 12% between the native capture and the Compose render (4% where stated as strict). Remaining differences are mostly 1px anti-aliasing offsets.
+
+## App shell (`AppShell.ets` ↔ `AppShell.kt`)
+
+A settings-style screen with a Full-mode title bar, grouped list rows, and the floating glass tab bar. Static frame, light theme: 0.31% of pixels differ.
+
+| Element | HarmonyOS 7 | HMCompose |
+| --- | --- | --- |
+| Title bar | 56vp menu row + 56vp title row; 40vp buttons 8vp apart, 16vp margin; 30fp bold title | identical glyph boxes |
+| List rows (`ComposeListItem`) | 48vp rows, 145.5px pitch with 0.5vp dividers | 145.5px (fractional divider layout) |
+| Switch in a list row | track ends 14vp from the card edge | same |
+| Floating tab bar width | 168 / 248 / 328vp for 2 / 3 / 4+ tabs | `80vp × n + 8vp`, capped |
+| Tab bar layout | 56vp tall, 10vp bottom margin, 12vp end padding, 24vp symbol, 10vp medium label | same |
+| Glass over a gradient | blurred content + ≈65% white, ≈1.25× saturation, 1px white rim | same parameters |
+| Content mask | page color, ≈0.8 alpha at the bottom easing to 0 over 72vp | same |
+
+Tab selection, recorded at 60fps: the bar shrinks to ≈0.986× while pressed; colors switch within one frame on release; the selected symbol dips to ≈0.90 and settles after a small overshoot (HM Symbol `bounce`, stiffness 328, damping 16). The Compose symbol reaches its dip ≈50ms later and overshoots ≈2% less. The native frame stream updates only every 2–3 frames, so this is within about one frame and one pixel.
+
+## Overscroll
+
+Pulling a list past its top and releasing: the release follows ArkUI's scroll spring (stiffness 228, damping 30). Normalized remaining offset after release:
+
+| ms | ~100 | ~150 | ~200 | ~250 | ~340 |
+| --- | --- | --- | --- | --- | --- |
+| HarmonyOS 7 | 0.56 | 0.36 | 0.21 | 0.12 | 0.036 |
+| HMCompose | 0.64 | 0.40 | 0.24 | 0.13 | 0.044 |
+
+Drag resistance uses ArkUI's `exp(-1.848 × overscroll / viewport)`. On Android this replaces the platform stretch effect, which left a white afterimage while scrolling.
+
+Rapid back-and-forth swipes (headless, five alternating 100ms swipes 250ms apart): every swipe follows the finger 1:1 and every release flings. An earlier version did not cancel the spring-back after a bounce when the next touch arrived. It kept animating against the finger (a 500px drag moved the list only 255px) and left a few pixels of stretch, after which releases only sprang back. A new touch now catches a running bounce, and a release moving back into the content flings normally.
+
+## Fling
+
+Recorded on an 80-row list whose row colors encode their index (`LongList.ets` ↔ `LongListScene.kt`, `tools/scroll-offset.py`). HarmonyOS 7 flings start at the finger's velocity and decay exponentially at ≈4.2/s (ArkUI's `-4.2 × friction` with friction 1), leaving a long, soft glide. `HmScrollDefaults.flingBehavior()` uses the same decay. Fraction of the total glide covered after release:
+
+| ms after release | 185 | 385 | 585 | 685 |
+| --- | --- | --- | --- | --- |
+| HarmonyOS 7 | 0.49 | 0.76 | 0.90 | 0.95 |
+| HMCompose | 0.50 | 0.79 | 0.93 | 0.96 |
+
+Android's default spline fling brakes harder and stops abruptly.
+
+Scroll smoothness on the Moto G54 (120Hz, six swipes, optimized `release` build):
+
+| Scene | Janky frames | Median frame |
+| --- | --- | --- |
+| Long list | 0.3% | 5ms |
+| Compare catalog, before caching the glass sample | 1.6% | 10ms |
+| Compare catalog, after | 0.3% | 8ms |
+
+The debug build of the same catalog is far slower (61% janky, 30ms median) because debug Compose is unoptimized. Glass surfaces reuse their blurred sample while they move together with their backdrop and re-record only when the content beneath them changes.
+
+## LoadingProgress
+
+Ported from ArkUI's `LoadingProgressModifier`: the orbit is projected through Skia `Camera3D` rotations of −116°, 30°, and 22°, with a 20-dot comet and 1200ms keyframes. The emulator showed two differences from the OpenHarmony source: the ring is drawn opaque, and the comet travels the orbit in the reflected direction. With both applied, phase-aligned 60fps recordings of a 160vp spinner differ by 0.45/255 on average (96×96 grayscale; maximum 1.4).
+
+## SubHeader and SegmentButton (`Segments.ets` ↔ `SegmentsScene.kt`)
+
+Tokens come from the bytecode embedded in `libsubheader.z.so` and `libsegmentbutton.z.so` (theme fields mapped to `sys.*` resources). Static frame: 0.24% of pixels differ; text and arrow boxes agree within 2px. The segment track renders as #19000000 on the emulator, not the #0C000000 its token resolves to, so the measured color is used.
+
+The selected pill slides with `springMotion(0.347, 0.99)` from the component. Fraction of the distance covered after the slide starts:
+
+| ms | 84 | 168 | 251 | 351 |
+| --- | --- | --- | --- | --- |
+| HarmonyOS 7 | 0.455 | 0.772 | 0.912 | 0.988 |
+| springMotion(0.347, 0.99) | 0.449 | 0.807 | 0.941 | 0.990 |
+
+## Overlays (`Overlays.ets` ↔ `OverlaysScene.kt`)
+
+Rendered through an in-tree overlay host that `HmTheme` installs, so the #33000000 mask covers the whole window as on HarmonyOS.
+
+| Overlay | Static difference | Notes |
+| --- | --- | --- |
+| Alert dialog | 0.32% of pixels | 328×138.7vp card (16vp margins), 32vp radius, #F3F5F4 material; baselines at 35.3 / 71.3 / 108.7vp; button row inset 8vp |
+| Toast | position checked on device | 36vp light pill, 16×8vp padding, bottom 80vp above the navigation area |
+| Bottom sheet (medium) | 0.14% of pixels | 60% of the window, 32vp corners, 8vp inset + 56vp header, 40vp close button |
+
+Dialog motion (60fps, two dialog heights) does not follow the `dialog_scale_start`/250ms tokens. It opens from 0.4× on a spring that overshoots ≈3.4% and settles by ≈450ms (fit: stiffness 175, damping 18, 1.3% rms), scaling about a point 1.1× its height below its top; the mask fades in linearly over ≈150ms. It closes by shrinking toward 0.85× about its center and fading out within ≈75ms. The Compose dialog stays within ≈0.03 of the native scale through the opening.
+
+The sheet slides up on a critically damped spring (stiffness ≈328, damping ratio ≈0.99), with the mask tracking the slide. Measured progress is 0.70 at 132ms and 0.94 at 247ms, against 0.69 and 0.94 for the spring.
+
+## Inputs and menus (`Inputs.ets` ↔ `InputsScene.kt`)
+
+Static frames: 0.24% of pixels differ with the menu closed and 0.24% with it open; text boxes agree within 1px.
+
+- Text fields: 40vp (`textfield_height`: 24vp content + 8vp padding), 20vp radius, #0C000000 fill, 16fp text and placeholder. Search occupies 56vp (`search_height`) with the 40vp field centered and a 16vp icon 12vp from the start.
+- Select: white 40vp capsule with a soft shadow, 16fp medium value, 16vp `arrowtriangle_down_fill` symbol, 16vp from the symbol to the trailing edge.
+- Menu (`bindMenu`): 8vp below the anchor, start-aligned, at least 144vp wide (wraps its items), 20vp radius (fitted to the corner curve), #FCFDFF fill with a shadow, 4vp vertical padding, 48vp items with 16vp insets and 1px dividers inset 16vp.
+
+Menu opening (tap on the anchor, 60fps): the menu grows from its anchor corner and overshoots ≈2% around 200–250ms, settling by ≈360ms. `interpolatingSpring(0, 1, 528, 35)` from scale 0 fits the native width trace at 1.5% rms and is what HMCompose uses; the Compose trace reaches each stage within ≈2 frames of native. Native also drifts ≈10vp right and ≈4vp down during the opening and settles back by ≈500ms; this drift is not reproduced.
+
+## Compare scene, first screen (`Index.ets` ↔ `Comparison.kt`)
+
+The original controls were re-measured against a fresh capture: 1.79% of pixels differed, now 0.19%.
+
+| Fix | Measured on HarmonyOS 7 |
+| --- | --- |
+| Checkbox and Radio layout box | the 20vp circle ends 4.67vp from the row end, so the control occupies 29.33vp, not a 48vp square |
+| Switch layout box | the 36vp track ends 2.33vp from the row end (40.67vp wide); list rows compensate to keep their 14vp |
+| Buttons and toggle buttons | laid out at their visible size (40vp / 28vp) with no extra touch box; button text is medium (`button_font_weight` 4) |
+| Divider | a 1px hairline (#33000000), not 1vp |
+| Slider | the visible track, rounded caps included, spans exactly the thumb's travel (8vp insets) |
+| Ring progress | the rounded start cap keeps the light start color of the gradient |
+
+## Chip and ProgressButton (`Chips.ets` ↔ `ChipsScene.kt`)
+
+Tokens come from the bytecode in `libchip.z.so`; ProgressButton's geometry was measured. Static frame: 0.20% of pixels differ (light) and 0.29% at the strict 4% tolerance (dark); chip edges agree within 1–3px.
+
+- Chip: 36vp / 28vp capsules with 16vp / 12vp padding, #0C000000 fill (brand when selected), 14fp label (medium when selected). ArkUI shows the close icon by default, directly after the label, with 16.67vp of padding past its 16vp box.
+- ProgressButton: 28vp capsule #F6F7F9 (dark #292929), 1vp brand border at ≈35%, progress in brand at 20% composited over the container (this solves exactly to the measured color in both themes), centered 12fp label.
+
+## Pickers (`Pickers.ets` ↔ `PickersScene.kt`)
+
+TextPicker, TimePicker (12-hour), and DatePicker share one wheel column. Static frame: 0.23% of pixels differ; every row and both dividers sit on the same pixel rows as native.
+
+- A 200vp column with a 56vp selection band between 2px #33000000 lines whose top edges sit on the band boundary.
+- Option text centers sit 54.67vp and 91.33vp from the selection center (not centered in 36vp/56vp slots). The selected option is 20fp brand medium, its neighbors 16fp, the outer rows 14fp; a two-option column (AM/PM) draws its neighbor at 14fp.
+- Rows stay opaque; the column fades out over ≈28vp at its top and bottom edges (ink alpha ≈0.11, 0.20, and 0.38 at 3, 5.7, and 11vp from the edge).
+- TextPicker and TimePicker loop; DatePicker does not (nothing is shown below December).
+
+Gestures: drags move the wheel synchronously, and a single settle job (canceled by any new touch) springs from the release velocity to the option ArkUI's friction would reach (position + v/4.2), so the wheel always ends on an option. An earlier version moved the wheel from per-event coroutines that could run after release and cancel the settle, leaving it between options; rapid interrupted swipes now always end centered.
+
+A 180px swipe recorded at 60fps on both sides passes the same options at the same times (one option at ≈120ms, two at ≈240ms) and settles three options on at ≈420–440ms.
+
+## Dark theme
+
+The native catalog forces dark mode with `--ps dark 1` (the application color mode); Compose renders with `--dark`. With the measured colors applied, sampled fills match exactly and whole frames differ in 0.19–0.5% of pixels at the strict 4% tolerance (app shell, segments, dialog, sheet, inputs with menu, chips).
+
+Measured dark values that differ from a straight token lookup: page #000000; list cards and fields white at 10% (#19FFFFFF) over black; dialog #1F1F1F with a 1vp white rim at 36%; menu #121212 and Select #141414 with a thin white outline at 20%; segment track white at 19%. The tab-style segment keeps its #DBFFFFFF label on the light selected pill, so the label is nearly invisible on HarmonyOS 7; HMCompose reproduces this.
+
+LoadingProgress uses ArkUI's dark branch: an opaque white ring with a slight blur over a wider blurred halo ring, and a fully opaque white comet. As in light mode, HarmonyOS 7 skips the engine's opacity blend, so the halo is opaque; its brightness profile then matches the emulator within ≈5 levels.
+
+## Not yet verified
+
+- Glass refraction while content moves behind it.
+- The menu's opening drift (see above).
+- The dialog's closing animation against a Compose recording.
+- Pickers in dark mode, and long, fast flings on the pickers.
+- Lower sections of the Compare tab (paging, navigation, overlays) beyond their initial captures.
