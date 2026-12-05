@@ -58,10 +58,10 @@ HmTheme {
 | Foundation | `HmTheme`, `HmText`, `HmIcon`, `HmDivider`, `HmCard`, `HmBadge` |
 | Buttons and selection | `HmButton`, `HmIconButton`, `HmToggleButton`, `HmCheckbox`, `HmRadioButton`, `HmSwitch`, `HmChip`, `HmProgressButton`, `HmSegmentButton`, `HmRating`, `HmCounter` |
 | Input | `HmTextField` (TextInput, TextArea, Search), `HmSelect`, `HmSlider`, `HmTextPicker`, `HmTimePicker`, `HmDatePicker` |
-| Lists | `HmListGroup`, `HmListItem`, `HmSubHeader` |
+| Lists | `HmListGroup`, `HmListItem`, `HmSubHeader`, `HmAlphabetIndexer` |
 | Navigation | `HmTitleBar`, `HmTitleBarButton`, `HmBottomTabs`, `HmFloatingTabBar`, `HmTabBar`, `HmTabs`, `HmSwiper`, `HmStepper` |
 | Feedback | `HmProgress` (linear and ring), `HmLoadingProgress`, `HmRefresh`, `HmToastHost` |
-| Overlays | `HmAlertDialog`, `HmBottomSheet`, `HmDropdownMenu`, `HmOverlay` |
+| Overlays | `HmAlertDialog`, `HmBottomSheet`, `HmDropdownMenu`, `HmPopupTip`, `HmOverlay` |
 | Glass and motion | `HmGlass`, `Modifier.hmBackdrop`, `HmOverscroll`, `HmScrollDefaults`, `HmSymbolEffects` |
 
 The [component reference](docs/Components.md) lists every parameter with examples. The [guide](docs/Guide.md) covers theming, icons, glass, scrolling, and overlays.

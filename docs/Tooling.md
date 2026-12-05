@@ -48,7 +48,7 @@ hdc -t 127.0.0.1:15555 shell aa start -b org.hmcompose.arkuicatalog -a EntryAbil
 
 | Parameter | Values |
 | --- | --- |
-| `page` | `Index`, `AppShell`, `Spinner`, `Segments`, `Overlays`, `Inputs`, `Chips`, `Pickers`, `LongList`, `RefreshList` |
+| `page` | `Index`, `AppShell`, `Spinner`, `Segments`, `Overlays`, `Inputs`, `Chips`, `Pickers`, `LongList`, `RefreshList`, `Popups` |
 | `variant` | Overlays: `dialog`, `toast`, `sheet`, `button`, `sheetbutton`. Inputs: `menu`, `tapmenu` |
 | `tabs` | AppShell tab count, `2`–`5` |
 | `long` | `1` for the long dialog message |
@@ -68,7 +68,7 @@ The desktop launcher renders the matching Compose scenes headlessly at the emula
 ./gradlew :example:run --args="--record longlist dir drags:540,1700,540,1200,0,100;540,1200,540,1700,250,100"
 ```
 
-Scenes: `compare`, `shell` (or `shell2`–`shell5`), `spinner`, `segments`, `overlay-dialog`, `overlay-toast`, `overlay-sheet`, `overlay-button`, `inputs`, `inputs-menu`, `inputs-tapmenu`, `longlist`, `chips`, `pickers`, `refresh`.
+Scenes: `compare`, `shell` (or `shell2`–`shell5`), `spinner`, `segments`, `overlay-dialog`, `overlay-toast`, `overlay-sheet`, `overlay-button`, `inputs`, `inputs-menu`, `inputs-tapmenu`, `longlist`, `chips`, `pickers`, `refresh`, `popups`.
 
 `--record` takes an optional crop, `WxH+X+Y`, after the gesture. A tap presses at 0ms and releases at 230ms. `drag:x1,y1,x2,y2,ms` moves linearly and releases; `drags:` takes several segments of `x1,y1,x2,y2,startMs,durationMs` separated by `;`. Touch input is used, so scrollables respond as on a phone. Each run writes `frame-NNN.png` and `times.txt`.
 

@@ -58,10 +58,10 @@ HmTheme {
 | 基础 | `HmTheme`、`HmText`、`HmIcon`、`HmDivider`、`HmCard`、`HmBadge` |
 | 按钮与选择 | `HmButton`、`HmIconButton`、`HmToggleButton`、`HmCheckbox`、`HmRadioButton`、`HmSwitch`、`HmChip`、`HmProgressButton`、`HmSegmentButton`、`HmRating`、`HmCounter` |
 | 输入 | `HmTextField`（TextInput、TextArea、Search）、`HmSelect`、`HmSlider`、`HmTextPicker`、`HmTimePicker`、`HmDatePicker` |
-| 列表 | `HmListGroup`、`HmListItem`、`HmSubHeader` |
+| 列表 | `HmListGroup`、`HmListItem`、`HmSubHeader`、`HmAlphabetIndexer` |
 | 导航 | `HmTitleBar`、`HmTitleBarButton`、`HmBottomTabs`、`HmFloatingTabBar`、`HmTabBar`、`HmTabs`、`HmSwiper`、`HmStepper` |
 | 反馈 | `HmProgress`（线性与环形）、`HmLoadingProgress`、`HmRefresh`、`HmToastHost` |
-| 浮层 | `HmAlertDialog`、`HmBottomSheet`、`HmDropdownMenu`、`HmOverlay` |
+| 浮层 | `HmAlertDialog`、`HmBottomSheet`、`HmDropdownMenu`、`HmPopupTip`、`HmOverlay` |
 | 玻璃与动效 | `HmGlass`、`Modifier.hmBackdrop`、`HmOverscroll`、`HmScrollDefaults`、`HmSymbolEffects` |
 
 [组件参考](docs/Components.zh-CN.md)列出了全部参数和示例。[使用指南](docs/Guide.zh-CN.md)介绍主题、图标、玻璃材质、滚动和浮层。

@@ -255,6 +255,14 @@ fun HmListItem(title: String, modifier: Modifier = Modifier, subtitle: String? =
 
 HDS `ComposeListItem`: at least 48vp tall (64vp with a subtitle), 12vp padding, a 16fp medium title, a 14fp secondary subtitle and value, and a navigation arrow. `arrow` defaults to showing on clickable rows without a `trailing` control.
 
+### HmAlphabetIndexer
+
+```kotlin
+fun HmAlphabetIndexer(letters: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier)
+```
+
+ArkUI `AlphabetIndexer`: 24vp-wide items on a 16vp pitch, centered in the available height, with 10vp gray letters; the selected letter is brand on a 10% brand circle. Tap or drag to select; while dragging, a 56vp bubble shows the letter beside the bar.
+
 ### HmSubHeader
 
 ```kotlin
@@ -422,6 +430,17 @@ fun HmDropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, items: List<
 ```
 
 ArkUI `Menu` / `bindMenu`. Place it in a `Box` with its anchor. It opens 8vp below the anchor, start-aligned, at least 144vp wide, with a 20vp radius and 48vp items, growing from the anchor corner on ArkUI's menu spring.
+
+### HmPopupTip
+
+```kotlin
+enum class HmPopupPlacement { Bottom, Top }
+
+fun HmPopupTip(visible: Boolean, message: String, onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier, placement: HmPopupPlacement = HmPopupPlacement.Bottom)
+```
+
+ArkUI `bindPopup` tip. Place it in a `Box` with its anchor. A light bubble (20vp radius, at least 48vp tall, 16vp padding, 14fp text) with a 16×8vp rounded arrow, centered on the anchor with the arrow tip 8vp from it.
 
 ### HmOverlay
 

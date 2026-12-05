@@ -91,6 +91,7 @@ private fun Scene(name: String) {
         name == "chips" -> ChipsScene()
         name == "pickers" -> PickersScene()
         name == "refresh" -> RefreshScene()
+        name == "popups" -> PopupsScene()
         name == "inputs" -> InputsScene()
         name == "inputs-menu" -> InputsScene(menu = true)
         name == "inputs-tapmenu" -> InputsScene(tapToOpen = true)

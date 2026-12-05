@@ -28,6 +28,7 @@
 | `Pickers` | TextPicker、TimePicker、DatePicker | `pickers` |
 | `LongList` | 80 行、行颜色编码行号的 List | `longlist` |
 | `RefreshList` | 包裹彩色行 List 的 Refresh | `refresh` |
+| `Popups` | bindPopup 提示（下方与上方）、AlphabetIndexer | `popups` |
 
 ## 启动参数
 

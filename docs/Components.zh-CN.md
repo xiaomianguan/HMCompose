@@ -255,6 +255,14 @@ fun HmListItem(title: String, modifier: Modifier = Modifier, subtitle: String? =
 
 HDS `ComposeListItem`：最小高度 48vp（带副标题时 64vp），内边距 12vp，16fp 中粗标题，14fp 次要色副标题与取值，以及导航箭头。`arrow` 默认在没有 `trailing` 控件的可点击行上显示。
 
+### HmAlphabetIndexer
+
+```kotlin
+fun HmAlphabetIndexer(letters: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier)
+```
+
+ArkUI `AlphabetIndexer`：宽 24vp、间距 16vp 的条目在可用高度内居中，字母为 10vp 灰色；选中字母为品牌色，底部为 10% 品牌色圆形。点击或拖动选择；拖动时在索引条旁显示 56vp 字母气泡。
+
 ### HmSubHeader
 
 ```kotlin
@@ -422,6 +430,17 @@ fun HmDropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, items: List<
 ```
 
 ArkUI `Menu` / `bindMenu`。将其与锚点放在同一个 `Box` 中。菜单出现在锚点下方 8vp 处并与起始边对齐，宽度至少 144vp，圆角 20vp，选项高 48vp，以 ArkUI 的菜单弹簧从锚点一角展开。
+
+### HmPopupTip
+
+```kotlin
+enum class HmPopupPlacement { Bottom, Top }
+
+fun HmPopupTip(visible: Boolean, message: String, onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier, placement: HmPopupPlacement = HmPopupPlacement.Bottom)
+```
+
+ArkUI `bindPopup` 提示气泡。将其与锚点放在同一个 `Box` 中。浅色气泡（圆角 20vp，最小高度 48vp，内边距 16vp，14fp 文字）带 16×8vp 圆头箭头，以锚点为中心对齐，箭头尖端距锚点 8vp。
 
 ### HmOverlay
 

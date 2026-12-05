@@ -139,6 +139,13 @@ Recorded at 60fps: an 800px drag at the top of a list, release, a 1.5s refresh, 
 - Release: the content springs to the 64vp refreshing position on ArkUI's scroll spring. Remaining fraction: native 0.40 / 0.20 / 0.126 / 0.057 at ≈122 / 190 / 238 / 304ms, Compose 0.45 / 0.22 / 0.13 / 0.06.
 - Finish: when refreshing ends, the content returns in ≈300ms with the friction curve cubic-bezier(0.2, 0, 0.2, 1), fit to the emulator at 1.4% rms (Compose ≈270ms to settle).
 
+## Popup tips and AlphabetIndexer (`Popups.ets` ↔ `PopupsScene.kt`)
+
+Static frame: 0.19% of pixels differ.
+
+- Tip bubble: the same pixel bounds as native (48vp tall for one line, 16vp horizontal padding, 20vp radius), a light material fill rather than the dark #4D4D4D of the older `bg_color` token, and a soft shadow. The arrow tip sits within 2px of native, 8vp from the target.
+- AlphabetIndexer: letters land on the same pixel rows as native (16vp pitch, 10vp letters, centered in the available height); the selected letter sits on a brand circle at 10%.
+
 ## Dark theme
 
 The native catalog forces dark mode with `--ps dark 1` (the application color mode); Compose renders with `--dark`. With the measured colors applied, sampled fills match exactly and whole frames differ in 0.19–0.5% of pixels at the strict 4% tolerance (app shell, segments, dialog, sheet, inputs with menu, chips).
@@ -153,4 +160,6 @@ LoadingProgress uses ArkUI's dark branch: an opaque white ring with a slight blu
 - The menu's opening drift (see above).
 - The dialog's closing animation against a Compose recording.
 - Pickers in dark mode, and long, fast flings on the pickers.
+- The popup tip's appear animation and the indexer's drag bubble.
+- Refresh in dark mode, and releasing just short of the refreshing threshold.
 - Lower sections of the Compare tab (paging, navigation, overlays) beyond their initial captures.

@@ -28,6 +28,7 @@ The script runs `hvigorw assembleHap` and installs `entry/build/default/outputs/
 | `Pickers` | TextPicker, TimePicker, DatePicker | `pickers` |
 | `LongList` | List with 80 rows whose colors encode the row index | `longlist` |
 | `RefreshList` | Refresh around a List of colored rows | `refresh` |
+| `Popups` | bindPopup tips (below and above), AlphabetIndexer | `popups` |
 
 ## Launch parameters
 
