@@ -85,4 +85,8 @@ HMCompose 附带华为的 HarmonyOS Sans（`harmony_sans.ttf`）与 HM Symbol �
 - [ArkUI 对照应用](example-arkui/README.zh-CN.md)
 - [第三方声明](THIRD_PARTY_NOTICES.zh-CN.md)
 
+## 许可证
+
+HMCompose 依据 [MIT 许可证](LICENSE)发布。该许可证适用于本项目自身的代码与文档。随附的华为字体以及 Solar、MingCute 图标仍遵循各自的条款，详见[第三方声明](THIRD_PARTY_NOTICES.zh-CN.md)。
+
 设计参考：[ArkUI 文档](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/arkui-overview) · [Miuix](https://github.com/compose-miuix-ui/miuix)

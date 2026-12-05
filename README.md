@@ -85,4 +85,8 @@ Every component is paired with a native ArkUI scene in `example-arkui`. Static f
 - [ArkUI reference app](example-arkui/README.md)
 - [Third-party notices](THIRD_PARTY_NOTICES.md)
 
+## License
+
+HMCompose is released under the [MIT License](LICENSE). The license covers the project's own code and documentation. The bundled Huawei fonts and the Solar and MingCute icons keep their own terms; see [Third-party notices](THIRD_PARTY_NOTICES.md).
+
 Design references: [ArkUI documentation](https://developer.huawei.com/consumer/en/doc/harmonyos-guides/arkui-overview) · [Miuix](https://github.com/compose-miuix-ui/miuix)
