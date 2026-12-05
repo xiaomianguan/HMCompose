@@ -27,6 +27,7 @@ The script runs `hvigorw assembleHap` and installs `entry/build/default/outputs/
 | `Chips` | Chip (normal and small), ProgressButton | `chips` |
 | `Pickers` | TextPicker, TimePicker, DatePicker | `pickers` |
 | `LongList` | List with 80 rows whose colors encode the row index | `longlist` |
+| `RefreshList` | Refresh around a List of colored rows | `refresh` |
 
 ## Launch parameters
 

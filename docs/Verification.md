@@ -130,6 +130,15 @@ Gestures: drags move the wheel synchronously, and a single settle job (canceled 
 
 A 180px swipe recorded at 60fps on both sides passes the same options at the same times (one option at ≈120ms, two at ≈240ms) and settles three options on at ≈420–440ms.
 
+## Refresh (`RefreshList.ets` ↔ `RefreshScene.kt`)
+
+Recorded at 60fps: an 800px drag at the top of a list, release, a 1.5s refresh, and the return.
+
+- Pull: the content follows with friction `exp(-5 × pull / viewport)` (`refresh_over_edge_following_ratio_api_twenty` = 5). The same drag pulled native 151vp and Compose 158vp; the overscroll ratio of 1.848 would give ≈186vp.
+- Spinner: 32vp, centered in the revealed gap during the pull and while refreshing (center ≈33.5vp below the top when the gap is 64vp).
+- Release: the content springs to the 64vp refreshing position on ArkUI's scroll spring. Remaining fraction: native 0.40 / 0.20 / 0.126 / 0.057 at ≈122 / 190 / 238 / 304ms, Compose 0.45 / 0.22 / 0.13 / 0.06.
+- Finish: when refreshing ends, the content returns in ≈300ms with the friction curve cubic-bezier(0.2, 0, 0.2, 1), fit to the emulator at 1.4% rms (Compose ≈270ms to settle).
+
 ## Dark theme
 
 The native catalog forces dark mode with `--ps dark 1` (the application color mode); Compose renders with `--dark`. With the measured colors applied, sampled fills match exactly and whole frames differ in 0.19–0.5% of pixels at the strict 4% tolerance (app shell, segments, dialog, sheet, inputs with menu, chips).

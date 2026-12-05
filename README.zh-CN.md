@@ -60,7 +60,7 @@ HmTheme {
 | 输入 | `HmTextField`（TextInput、TextArea、Search）、`HmSelect`、`HmSlider`、`HmTextPicker`、`HmTimePicker`、`HmDatePicker` |
 | 列表 | `HmListGroup`、`HmListItem`、`HmSubHeader` |
 | 导航 | `HmTitleBar`、`HmTitleBarButton`、`HmBottomTabs`、`HmFloatingTabBar`、`HmTabBar`、`HmTabs`、`HmSwiper`、`HmStepper` |
-| 反馈 | `HmProgress`（线性与环形）、`HmLoadingProgress`、`HmToastHost` |
+| 反馈 | `HmProgress`（线性与环形）、`HmLoadingProgress`、`HmRefresh`、`HmToastHost` |
 | 浮层 | `HmAlertDialog`、`HmBottomSheet`、`HmDropdownMenu`、`HmOverlay` |
 | 玻璃与动效 | `HmGlass`、`Modifier.hmBackdrop`、`HmOverscroll`、`HmScrollDefaults`、`HmSymbolEffects` |
 

@@ -54,7 +54,8 @@ fun main(args: Array<String>) {
         } else {
             { ms -> if (ms > 230) null else Offset(points[0], points[1]) }
         }
-        recordGesture(args[record + 1], File(args[record + 2]), path, args.getOrNull(record + 4)?.takeUnless { it.startsWith("--") })
+        val frames = args.indexOf("--frames").takeIf { it >= 0 }?.let { args[it + 1].toInt() } ?: 120
+        recordGesture(args[record + 1], File(args[record + 2]), path, args.getOrNull(record + 4)?.takeUnless { it.startsWith("--") }, frames)
         exitProcess(0)
     }
     val render = args.indexOf("--render")
@@ -89,6 +90,7 @@ private fun Scene(name: String) {
         name == "longlist" -> LongListScene()
         name == "chips" -> ChipsScene()
         name == "pickers" -> PickersScene()
+        name == "refresh" -> RefreshScene()
         name == "inputs" -> InputsScene()
         name == "inputs-menu" -> InputsScene(menu = true)
         name == "inputs-tapmenu" -> InputsScene(tapToOpen = true)
@@ -118,7 +120,7 @@ private fun renderScene(name: String, out: File, dark: Boolean) {
 }
 
 @OptIn(androidx.compose.ui.InternalComposeUiApi::class)
-private fun recordGesture(name: String, dir: File, path: (Long) -> Offset?, crop: String?) {
+private fun recordGesture(name: String, dir: File, path: (Long) -> Offset?, crop: String?, frames: Int) {
     dir.mkdirs()
     val rect = crop?.let {
         val (w, rest) = it.split("x"); val (h, cx, cy) = rest.split("+")
@@ -136,7 +138,7 @@ private fun recordGesture(name: String, dir: File, path: (Long) -> Offset?, crop
         val start = t
         val times = StringBuilder()
         var down: Offset? = null
-        for (i in 0 until 120) {
+        for (i in 0 until frames) {
             val now = start + i * frame
             val ms = (now - start) / 1_000_000
             val at = path(ms)

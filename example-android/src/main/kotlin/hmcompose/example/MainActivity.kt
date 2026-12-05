@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
                 intent.getStringExtra("scene") == "longlist" -> HmTheme(dark = dark) { LongListScene() }
                 intent.getStringExtra("scene") == "chips" -> HmTheme(dark = dark) { ChipsScene() }
                 intent.getStringExtra("scene") == "pickers" -> HmTheme(dark = dark) { PickersScene() }
+                intent.getStringExtra("scene") == "refresh" -> HmTheme(dark = dark) { RefreshScene() }
                 intent.getStringExtra("scene") == "inputs" -> HmTheme(dark = dark) { InputsScene() }
                 intent.getStringExtra("scene") == "inputs-menu" -> HmTheme(dark = dark) { InputsScene(menu = true) }
                 intent.getStringExtra("scene")?.startsWith("overlay-") == true ->

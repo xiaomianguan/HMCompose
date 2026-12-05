@@ -362,6 +362,23 @@ fun HmLoadingProgress(modifier: Modifier = Modifier, size: Dp = 32.dp,
 
 ArkUI `LoadingProgress`: a comet orbiting a ring on a tilted 3D path, ported from the ArkUI engine and matched to the emulator frame by frame. In dark mode with the default color, the ring glows like HarmonyOS.
 
+### HmRefresh
+
+```kotlin
+fun HmRefresh(refreshing: Boolean, onRefresh: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit)
+```
+
+ArkUI `Refresh` (pull to refresh) around a scrollable. Pulling down at the top moves the content with ArkUI's refresh friction and reveals a 32vp `HmLoadingProgress`, centered in the gap, that grows as you pull. Released beyond 64vp it calls `onRefresh` and holds at 64vp while `refreshing` is true; when `refreshing` turns false the content returns to the top over 300ms.
+
+```kotlin
+var refreshing by remember { mutableStateOf(false) }
+HmRefresh(refreshing, onRefresh = { refreshing = true; reload { refreshing = false } }) {
+    LazyColumn(flingBehavior = HmScrollDefaults.flingBehavior()) { ... }
+}
+```
+
+`HmLoadingProgress(pullProgress = …)` shows the still "follow" pose used during the pull.
+
 ### HmToastHost
 
 ```kotlin

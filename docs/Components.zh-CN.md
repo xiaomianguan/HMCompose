@@ -362,6 +362,23 @@ fun HmLoadingProgress(modifier: Modifier = Modifier, size: Dp = 32.dp,
 
 ArkUI `LoadingProgress`：彗星沿倾斜的三维轨道绕圆环运动，移植自 ArkUI 引擎并与模拟器逐帧核对。深色模式下使用默认颜色时，圆环会像 HarmonyOS 一样发光。
 
+### HmRefresh
+
+```kotlin
+fun HmRefresh(refreshing: Boolean, onRefresh: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit)
+```
+
+包裹可滚动组件的 ArkUI `Refresh`（下拉刷新）。在顶部向下拉动时，内容按 ArkUI 的刷新阻尼移动，并露出位于间隙中央、随下拉逐渐放大的 32vp `HmLoadingProgress`。下拉超过 64vp 后松手会调用 `onRefresh`，并在 `refreshing` 为 true 期间停留在 64vp；`refreshing` 变为 false 时，内容在 300ms 内回到顶部。
+
+```kotlin
+var refreshing by remember { mutableStateOf(false) }
+HmRefresh(refreshing, onRefresh = { refreshing = true; reload { refreshing = false } }) {
+    LazyColumn(flingBehavior = HmScrollDefaults.flingBehavior()) { ... }
+}
+```
+
+`HmLoadingProgress(pullProgress = …)` 显示下拉过程中使用的静止“跟随”姿态。
+
 ### HmToastHost
 
 ```kotlin

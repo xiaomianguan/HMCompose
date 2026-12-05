@@ -27,6 +27,7 @@
 | `Chips` | Chip（常规与小号）、ProgressButton | `chips` |
 | `Pickers` | TextPicker、TimePicker、DatePicker | `pickers` |
 | `LongList` | 80 行、行颜色编码行号的 List | `longlist` |
+| `RefreshList` | 包裹彩色行 List 的 Refresh | `refresh` |
 
 ## 启动参数
 

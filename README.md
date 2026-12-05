@@ -60,7 +60,7 @@ HmTheme {
 | Input | `HmTextField` (TextInput, TextArea, Search), `HmSelect`, `HmSlider`, `HmTextPicker`, `HmTimePicker`, `HmDatePicker` |
 | Lists | `HmListGroup`, `HmListItem`, `HmSubHeader` |
 | Navigation | `HmTitleBar`, `HmTitleBarButton`, `HmBottomTabs`, `HmFloatingTabBar`, `HmTabBar`, `HmTabs`, `HmSwiper`, `HmStepper` |
-| Feedback | `HmProgress` (linear and ring), `HmLoadingProgress`, `HmToastHost` |
+| Feedback | `HmProgress` (linear and ring), `HmLoadingProgress`, `HmRefresh`, `HmToastHost` |
 | Overlays | `HmAlertDialog`, `HmBottomSheet`, `HmDropdownMenu`, `HmOverlay` |
 | Glass and motion | `HmGlass`, `Modifier.hmBackdrop`, `HmOverscroll`, `HmScrollDefaults`, `HmSymbolEffects` |
 

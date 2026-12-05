@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -77,14 +78,20 @@ fun HmLoadingProgress(
     modifier: Modifier = Modifier,
     size: Dp = 32.dp,
     color: Color = if (HmTheme.dark) Color(0x99FFFFFF) else Color(0xFF666666),
+    /**
+     * Refresh "follow" pose (0–1): when set, the spinner is still, shows a single comet dot at
+     * 72% + 10% × [pullProgress] of the orbit, and scales from 0.707× to 1× (ArkUI
+     * `ChangeRefreshFollowData`). `null` spins normally.
+     */
+    pullProgress: Float? = null,
 ) {
     val transition = rememberInfiniteTransition(label = "Loading")
-    val date by transition.animateFloat(
+    val spinDate by transition.animateFloat(
         0f, 360f,
         infiniteRepeatable(tween(LoadingDuration, easing = CubicBezierEasing(0.25f, 0.30f, 0.50f, 0.14f))),
         label = "Orbit",
     )
-    val deviation by transition.animateFloat(
+    val spinDeviation by transition.animateFloat(
         0f, 0f,
         infiniteRepeatable(keyframes {
             durationMillis = LoadingDuration
@@ -94,7 +101,7 @@ fun HmLoadingProgress(
         }),
         label = "Ring offset",
     )
-    val opacity by transition.animateFloat(
+    val spinOpacity by transition.animateFloat(
         0.7f, 0.7f,
         infiniteRepeatable(keyframes {
             durationMillis = LoadingDuration
@@ -105,7 +112,7 @@ fun HmLoadingProgress(
         }),
         label = "Comet opacity",
     )
-    val sizeScale by transition.animateFloat(
+    val spinSizeScale by transition.animateFloat(
         0.825f, 0.825f,
         infiniteRepeatable(keyframes {
             durationMillis = LoadingDuration
@@ -117,6 +124,13 @@ fun HmLoadingProgress(
         }),
         label = "Comet size",
     )
+    val follow = pullProgress?.coerceIn(0f, 1f)
+    val date = if (follow != null) 360f * (72f + 10f * follow) / 100f else spinDate
+    val deviation = if (follow != null) 0f else spinDeviation
+    val opacity = if (follow != null) 1f else spinOpacity
+    val sizeScale = if (follow != null) 1f else spinSizeScale
+    val tailPoints = if (follow != null) 1 else (TailLength / TailAngle).toInt()
+    val poseScale = if (follow != null) 0.707f + 0.293f * follow else 1f
     val dark = HmTheme.dark
     // ArkUI's dark branch applies when the color is the default 0x99FFFFFF: an opaque white ring
     // with a slight blur over a wider blurred white halo ring, and a fully opaque comet.
@@ -124,7 +138,10 @@ fun HmLoadingProgress(
     val ringAbove = date <= 180f
     val diameterVp = size.value
     val scaleVp = diameterVp / 40f
-    Box(modifier.size(size).semantics { progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate }) {
+    Box(
+        modifier.size(size).graphicsLayer { scaleX = poseScale; scaleY = poseScale }
+            .semantics { progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate },
+    ) {
         val ring: DrawScope.(Color, Float) -> Unit = { ink, width ->
             val ringRadius = this.size.minDimension * 10.5f / 40f
             val stroke = metric(diameterVp, RingStrokeWidths).dp.toPx()
@@ -156,7 +173,7 @@ fun HmLoadingProgress(
         Canvas(Modifier.matchParentSize().zIndex(0.5f)) {
             val orbitRadius = this.size.minDimension * 17f / 40f
             val cometRadius = metric(diameterVp, CometRadii).dp.toPx() * sizeScale
-            val points = (TailLength / TailAngle).toInt()
+            val points = tailPoints
             val ink = if (darkDefault) Color.White else color
             val baseAlpha = (if (darkDefault) 1f else color.alpha) * opacity
             for (i in 0 until points) {
