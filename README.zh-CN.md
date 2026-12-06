@@ -59,7 +59,7 @@ HmTheme {
 | 按钮与选择 | `HmButton`、`HmIconButton`、`HmToggleButton`、`HmCheckbox`、`HmRadioButton`、`HmSwitch`、`HmChip`、`HmProgressButton`、`HmSegmentButton`、`HmRating`、`HmCounter` |
 | 输入 | `HmTextField`（TextInput、TextArea、Search、密码、错误提示、计数）、`HmSelect`、`HmSlider`（OutSet、InSet、步长）、`HmTextPicker`、`HmTimePicker`、`HmDatePicker` |
 | 列表 | `HmListGroup`、`HmListItem`、`HmSubHeader`、`HmAlphabetIndexer`、`HmSwipeActionItem`、`Modifier.hmScrollbar` |
-| 导航 | `HmTitleBar`（Full、Mini、可收起的 Free）、`HmEditableTitleBar`、`HmTitleBarButton`、`HmToolBar`、`HmBottomTabs`、`HmFloatingTabBar`、`HmTabBar`、`HmTabs`、`HmSwiper`、`HmStepper` |
+| 导航 | `HmTitleBar`（Full、Mini、可收起的 Free）、`HmNavHost`（HarmonyOS 页面转场）、`HmEditableTitleBar`、`HmTitleBarButton`、`HmToolBar`、`HmBottomTabs`、`HmFloatingTabBar`、`HmTabBar`、`HmTabContent`、`HmTabs`、`HmSwiper`、`HmStepper` |
 | 反馈 | `HmProgress`（线性、环形、月食、胶囊）、`HmLoadingProgress`、`HmRefresh`、`HmToastHost` |
 | 图表 | `HmGauge`、`HmDataPanel` |
 | 文本与手势 | `HmHyperlink`、`HmMarquee`、`HmPatternLock` |

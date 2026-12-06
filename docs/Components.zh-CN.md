@@ -125,7 +125,11 @@ fun HmCheckbox(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: M
 fun HmRadioButton(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true)
 ```
 
-ArkUI `Checkbox` 与 `Radio`：20vp 圆形，选中后填充品牌色并显示白色对勾或圆点。与 ArkUI 的布局盒一样占用 29.33 × 48vp。
+ArkUI `Checkbox` 与 `Radio`：20vp 圆形，选中后填充品牌色并显示白色对勾。与 ArkUI 的布局盒一样占用 29.33 × 48vp。
+
+- **按下：**12.67vp 的圆形光晕在约 170ms 内线性加深到按压色。
+- **Checkbox：**松手后约 70ms 内，填充与对勾一起淡入。
+- **Radio：**失去选中的单选框立即清除；新选中的在松手约 100ms 后开始填充，以 200ms 缓入缓出完成。
 
 ### HmSwitch
 
@@ -135,6 +139,12 @@ fun HmSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Mod
 ```
 
 ArkUI `Toggle({ type: ToggleType.Switch })`：36 × 20vp 轨道、16vp 滑块，占用 40.67 × 48vp。传入 `glassBackdrop` 时，轨道以轻薄玻璃的形式绘制在该内容之上。
+
+与 HarmonyOS 7 一致，滑块不会滑动，也没有按压效果。从点击开始计时：
+
+1. 滑块在原位淡出（0–160ms）。
+2. 轨道颜色渐变为新颜色（150–310ms）。
+3. 滑块在另一端淡入（250–450ms）。
 
 ### HmChip
 
@@ -423,9 +433,50 @@ fun HmFloatingTabBar(items: List<HmNavigationItem>, selectedIndex: Int, onSelect
 ```kotlin
 fun HmTabBar(labels: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier, containerColor: Color = HmTheme.colors.surface)
+fun HmTabBar(labels: List<String>, pagerState: PagerState, modifier: Modifier = Modifier,
+    containerColor: Color = HmTheme.colors.surface)
+fun HmTabContent(pagerState: PagerState, modifier: Modifier = Modifier, content: @Composable (page: Int) -> Unit)
 ```
 
-顶部标签（`SubTabBarStyle`）：高 56vp，16fp 标签距顶部 17vp，标签下方 8vp 处为 2vp 下划线，切换时滑动。
+使用 `SubTabBarStyle` 标签的 ArkUI `Tabs`：高 56vp，16fp 标签距顶部 17vp，标签下方 8vp 处为 2vp 下划线。切换标签的时长为 Tabs 默认的 300ms `animationDuration`，实测曲线与 cubic-bezier(0.15, 0, 0.1, 1) 吻合。
+
+传入 `PagerState` 时，标签栏的行为与 ArkUI `Tabs` 一致：
+
+- 滑动 `HmTabContent` 的页面时，下划线随之移动。
+- 点击标签会将内容滚动过去，途经中间的页面。
+- `HmTabContent` 使用 Swiper 的翻页规则与弹簧。
+
+```kotlin
+val tabs = rememberPagerState { 3 }
+HmTabBar(listOf("最近", "已保存", "已共享"), tabs)
+HmTabContent(tabs, Modifier.weight(1f)) { page -> /* ... */ }
+```
+
+### HmNavHost
+
+```kotlin
+fun <T : Any> HmNavHost(backStack: List<T>, onBack: () -> Unit, modifier: Modifier = Modifier,
+    content: @Composable (T) -> Unit)
+```
+
+带有 ArkUI `Navigation` 页面转场的页面栈，依据 HarmonyOS 7 实测。压入或弹出条目时：
+
+- 新页面的边缘从末端扫入，其内容只移动一半的距离。
+- 下方页面向起始方向移动宽度的 20%，并被 10% 黑色蒙层压暗。
+- 两者沿同一个临界阻尼弹簧（刚度 325，阻尼 36.5）运动，350ms 时完成约 99%。
+- 弹出与压入完全相反。
+
+宿主还会处理系统返回手势（有页面可弹出时调用 `onBack`），保存每个条目的状态，在转场期间屏蔽触摸，并在从右到左布局中镜像。条目同时用作状态保存的键，因此请使用稳定、可保存的值，例如字符串或枚举。
+
+```kotlin
+val stack = remember { mutableStateListOf("home") }
+HmNavHost(stack, onBack = { stack.removeAt(stack.lastIndex) }) { entry ->
+    when (entry) {
+        "home" -> HomePage(onOpen = { stack.add("detail") })
+        else -> DetailPage()
+    }
+}
+```
 
 ### HmTabs
 
@@ -443,6 +494,8 @@ fun HmSwiper(state: PagerState, pageDescription: (Int) -> String, modifier: Modi
 ```
 
 带圆点指示器的 ArkUI `Swiper`：6vp 圆点与 12×6vp 选中胶囊，间距 8vp，中心位于底边上方 15.67vp。
+
+根据 HarmonyOS 7 实测，拖动超过半页，或松手速度超过约 400vp/s 时翻页。之后页面沿 ArkUI 的 Swiper 弹簧（刚度 328，阻尼 34）停稳，没有过冲。
 
 ### HmStepper
 
@@ -658,7 +711,7 @@ fun HmGlass(backdrop: HmBackdropState?, modifier: Modifier = Modifier, shape: Sh
 
 ### HmOverscroll 与 HmScrollDefaults
 
-`HmOverscroll.Factory` 是 ArkUI 的弹簧边缘效果，由 `HmTheme` 安装。`HmScrollDefaults.flingBehavior()` 是 ArkUI 的惯性滑动（指数衰减）。见[使用指南](Guide.zh-CN.md#滚动)。
+`HmOverscroll.Factory` 是 ArkUI 的弹簧边缘效果，由 `HmTheme` 安装。只有真正到达边缘的惯性滑动才会回弹；滚动组件自身的惯性滑动始终会执行，因此在拉伸中松手的分页器仍会对齐到页面。`HmScrollDefaults.flingBehavior()` 是 ArkUI 的惯性滑动（指数衰减）。见[使用指南](Guide.zh-CN.md#滚动)。
 
 ### HmSymbolEffects
 

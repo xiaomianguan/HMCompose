@@ -252,6 +252,22 @@ Static frame: 0.31% of pixels differ (dark 0.39%). Most of the difference is the
 
 The titled AlertDialog was re-measured after the shared card was refactored and still matches native exactly.
 
+## Motion tuning (`Paging.ets`, `NavPush.ets`, `Toggles.ets` ↔ `PagingScene.kt`, `NavPushScene.kt`, `TogglesScene.kt`)
+
+Each motion was recorded at 60fps on the emulator and replayed with the same gesture in Compose. Emulator recordings drop frames, but the positions they do capture repeat exactly between takes. So curves were fitted on the distinct positions, treated as consecutive frames.
+
+| Motion | HarmonyOS 7 | Before | Now |
+| --- | --- | --- | --- |
+| Swiper release (page turn) | past half a page or above ≈400vp/s (300vp/s returns, 500vp/s turns even after 50px); settles on stiffness 328, damping 34, no overshoot | Compose's default spring (400, ζ 1), 3–4% ahead | ArkUI's spring; return within 0.007 per frame, turn within ≈0.02 |
+| Pager bounce | — | A snap's leftover velocity fed the edge bounce mid-list, so pages lurched sideways after settling. Touching during that lurch froze it, and the next release skipped the snap, leaving the pager between pages | bounce only on a fling that hit an edge; the scrollable's fling always runs (reproduced with rapid gesture sequences, gone after the fix) |
+| Navigation push / pop | edge sweeps in while the content moves half as far; the page below moves 20% and dims under a 10% black mask; one spring (stiffness 325, damping 36.5; fit rms 0.0014 for both directions) | 400ms friction tween sliding whole pages, no dimming | `HmNavHost`: edge positions within ≈0.005 of native per frame, the same dim ramp, and a smooth tail (the default 0.01 spring threshold had ended it with a 13px jump) |
+| Sub-tab switch | content and underline move together over 300ms; curve fits cubic-bezier(0.15, 0, 0.1, 1) (rms 0.004) | 200ms underline tween, not linked to any content | pager-linked `HmTabBar` + `HmTabContent`; within ≈0.02 |
+| Switch | the thumb fades out in place (0–160ms), the track crossfades (≈150–310ms), the thumb fades in at the other end (≈250–450ms); no press effect | thumb slid over 200ms; rectangular press tint | same phases, each within about a frame |
+| Checkbox, Radio | 12.67vp circular press halo; the checkbox fills within ≈70ms of release; the radio fills ≈100ms after release over ≈200ms while the deselected one clears at once | rectangular press tint; 100ms fades for both | measured halo and timings |
+| Bottom tabs | content switches without animation | same | unchanged |
+
 ## Not yet verified
 
-Nothing is currently open. New components are verified as they are added.
+- Swiper looping: ArkUI's `Swiper` loops by default (`loop(true)`), while `HmSwiper` stops at its first and last pages with the edge bounce. A looping option is still to be added.
+
+New components are verified as they are added.

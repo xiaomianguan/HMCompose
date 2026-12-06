@@ -57,7 +57,6 @@ class MainActivity : ComponentActivity() {
                 intent.getBooleanExtra("catalog", false) -> Catalog()
                 else -> {
                     val navigator = hmcompose.example.gallery.rememberSampleNavigator()
-                    androidx.activity.compose.BackHandler(navigator.canPop) { navigator.pop() }
                     hmcompose.example.gallery.SampleApp(navigator, onDarkChange = { appDark ->
                         window.setBackgroundDrawable(ColorDrawable((if (appDark) hmDarkColors() else hmLightColors()).background.toArgb()))
                         WindowCompat.getInsetsController(window, window.decorView).apply {

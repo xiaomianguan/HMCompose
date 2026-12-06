@@ -93,26 +93,38 @@ private class HmSpringOverscrollEffect : OverscrollEffect {
             if (left.y != 0f) offsetY += left.y * friction(offsetY, viewportHeight)
             return delta
         }
+        // A fling that could not be consumed has reached an edge.
+        if (abs(left.x) > 0.5f) edgeX = true
+        if (abs(left.y) > 0.5f) edgeY = true
         return Offset(relaxX, relaxY) + consumed
     }
 
+    private var edgeX = false
+    private var edgeY = false
+
     override suspend fun applyToFling(velocity: Velocity, performFling: suspend (Velocity) -> Velocity) {
-        // Released while stretched and moving further out (or barely moving): spring back from rest,
-        // consuming the fling. Released moving back into the content (e.g. a new swipe that
-        // interrupted a bounce): fling normally — the first fling deltas take up the remaining
-        // stretch in applyToScroll — so rapid back-and-forth swipes never lose their fling.
+        edgeX = false
+        edgeY = false
+        val stretched = offsetX != 0f || offsetY != 0f
+        // Released while stretched and moving further out (or barely moving): spring back from rest
+        // instead of flinging outward. Released moving back into the content (e.g. a new swipe that
+        // interrupted a bounce): fling normally; the first fling deltas take up the remaining stretch.
         val outward = outward(offsetX, velocity.x) || outward(offsetY, velocity.y)
         val still = abs(velocity.x) < MinFlingVelocity && abs(velocity.y) < MinFlingVelocity
-        if ((offsetX != 0f || offsetY != 0f) && (outward || still)) {
-            springBack(0f, 0f)
+        if (stretched && (outward || still)) {
+            coroutineScope {
+                // The scrollable's own fling must still run: a pager released between pages has to snap.
+                launch { performFling(Velocity.Zero) }
+                springBack(0f, 0f)
+            }
             return
         }
         val left = performFling(velocity)
-        if (left.x != 0f || left.y != 0f) {
-            springBack(left.x, left.y)
-        } else if (offsetX != 0f || offsetY != 0f) {
-            springBack(0f, 0f)
-        }
+        // Only a fling that actually hit an edge carries its leftover velocity into the bounce. Snapping
+        // flings (pagers) report leftover velocity after every snap; bouncing on that made pages lurch.
+        val vx = if (edgeX) left.x else 0f
+        val vy = if (edgeY) left.y else 0f
+        if (vx != 0f || vy != 0f || offsetX != 0f || offsetY != 0f) springBack(vx, vy)
     }
 
     private fun outward(offset: Float, velocity: Float) =

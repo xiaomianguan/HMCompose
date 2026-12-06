@@ -1,12 +1,5 @@
 package hmcompose.example.gallery
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -28,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import hmcompose.HmBottomTabs
 import hmcompose.HmIcon
 import hmcompose.HmIconPresets
+import hmcompose.HmNavHost
 import hmcompose.HmNavigationItem
 import hmcompose.HmTheme
 import hmcompose.HmToastHost
@@ -78,8 +72,8 @@ internal val TabItems = listOf(
     HmNavigationItem("Settings", HmIcon.Settings),
 )
 
-/** ArkUI `Curves.FRICTION`, used by Navigation page transitions. */
-private val Friction = CubicBezierEasing(0.2f, 0f, 0.2f, 1f)
+/** Back-stack key of the tab pages below every pushed route. */
+private const val RootEntry = "root"
 
 /**
  * The HMCompose sample app, laid out like the miuix sample: a floating glass tab bar over four pages
@@ -101,22 +95,11 @@ fun SampleApp(
         CompositionLocalProvider(LocalNavigator provides navigator, LocalSettings provides settings, LocalToast provides toast) {
             val holder = rememberSaveableStateHolder()
             var tab by rememberSaveable { mutableIntStateOf(initialTab) }
-            AnimatedContent(
-                targetState = navigator.stack.size to navigator.stack.lastOrNull(),
-                transitionSpec = {
-                    if (targetState.first > initialState.first) {
-                        slideInHorizontally(tween(400, easing = Friction)) { it } togetherWith
-                            slideOutHorizontally(tween(400, easing = Friction)) { -it / 3 }
-                    } else {
-                        slideInHorizontally(tween(400, easing = Friction)) { -it / 3 } togetherWith
-                            (slideOutHorizontally(tween(400, easing = Friction)) { it } + fadeOut(tween(400)))
-                    }
-                },
-                label = "Navigation",
-            ) { (_, route) ->
+            // HarmonyOS page transitions, back handling, and per-page saved state.
+            HmNavHost(listOf<Any>(RootEntry) + navigator.stack, onBack = navigator::pop) { entry ->
                 // Each page keeps an opaque background so the sliding pages never show through.
                 Box(Modifier.fillMaxSize().background(HmTheme.colors.background)) {
-                    if (route == null) {
+                    if (entry == RootEntry) {
                         HmBottomTabs(TabItems, tab, { tab = it }) { padding ->
                             holder.SaveableStateProvider(tab) {
                                 when (tab) {
@@ -128,7 +111,7 @@ fun SampleApp(
                             }
                         }
                     } else {
-                        holder.SaveableStateProvider(route.name) { RoutePage(route) }
+                        RoutePage(entry as Route)
                     }
                 }
             }

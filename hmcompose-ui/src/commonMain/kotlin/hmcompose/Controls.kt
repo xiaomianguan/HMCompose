@@ -2,6 +2,14 @@ package hmcompose
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -121,20 +129,20 @@ fun HmCheckbox(
     enabled: Boolean = true,
 ) {
     val colors = HmTheme.colors
-    val fill by animateColorAsState(
-        if (checked) colors.checkbox else Color.Transparent,
-        tween(100),
-    )
-    val mark by animateFloatAsState(if (checked) 1f else 0f, tween(100))
+    val interaction = remember { MutableInteractionSource() }
+    // Measured on HarmonyOS 7: the fill and check fade in together within ≈70ms of the release.
+    val mark by animateFloatAsState(if (checked) 1f else 0f, tween(70, easing = LinearEasing))
     Box(
         modifier.selectionBox()
             .alpha(if (enabled) 1f else 0.4f)
-            .toggleable(checked, enabled = enabled, role = Role.Checkbox, onValueChange = onCheckedChange),
+            .toggleable(checked, interaction, indication = null, enabled = enabled, role = Role.Checkbox, onValueChange = onCheckedChange),
         contentAlignment = Alignment.Center,
     ) {
+        val halo = pressHalo(interaction)
         Canvas(Modifier.size(24.dp)) {
+            drawPressHalo(halo)
             val radius = 10.dp.toPx()
-            drawCircle(fill, radius)
+            drawCircle(colors.checkbox.copy(alpha = colors.checkbox.alpha * mark), radius)
             drawCircle(colors.outline.copy(alpha = colors.outline.alpha * (1f - mark)), radius,
                 style = Stroke(1.dp.toPx()),
             )
@@ -151,22 +159,58 @@ fun HmRadioButton(
     enabled: Boolean = true,
 ) {
     val colors = HmTheme.colors
-    val amount by animateFloatAsState(if (selected) 1f else 0f, tween(100))
+    val interaction = remember { MutableInteractionSource() }
+    // Measured on HarmonyOS 7: a radio losing its selection clears at once; the newly selected one
+    // fills ≈100ms after the release (once the press halo has faded), easing in and out over ≈200ms.
+    val amount = remember { Animatable(if (selected) 1f else 0f) }
+    LaunchedEffect(selected) {
+        if (selected) {
+            if (amount.value < 1f) {
+                delay(100)
+                amount.animateTo(1f, tween(200, easing = FastOutSlowInEasing))
+            }
+        } else {
+            amount.snapTo(0f)
+        }
+    }
     Box(
         modifier.selectionBox()
             .alpha(if (enabled) 1f else 0.4f)
-            .selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onClick),
+            .selectable(selected, interaction, indication = null, enabled = enabled, role = Role.RadioButton, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
+        val halo = pressHalo(interaction)
         Canvas(Modifier.size(24.dp)) {
+            drawPressHalo(halo)
             val radius = 10.dp.toPx()
-            drawCircle(colors.outline.copy(alpha = colors.outline.alpha * (1f - amount)), radius,
+            val a = amount.value
+            drawCircle(colors.outline.copy(alpha = colors.outline.alpha * (1f - a)), radius,
                 style = Stroke(1.dp.toPx()),
             )
-            drawCircle(colors.brand.copy(alpha = amount), radius)
-            drawCheckmark(colors.thumb.copy(alpha = amount))
+            drawCircle(colors.brand.copy(alpha = a), radius)
+            drawCheckmark(colors.thumb.copy(alpha = a))
         }
     }
+}
+
+/**
+ * The press halo of HarmonyOS checkboxes and radios (measured): a 12.67vp circle around the 20vp
+ * control that darkens linearly toward the press color over ≈170ms and fades out over ≈100ms.
+ */
+@Composable
+private fun pressHalo(interaction: MutableInteractionSource): HaloState {
+    val pressed by interaction.collectIsPressedAsState()
+    val amount by animateFloatAsState(
+        if (pressed) 1f else 0f,
+        if (pressed) tween(170, easing = LinearEasing) else tween(100, easing = LinearEasing),
+    )
+    return HaloState(amount, if (HmTheme.dark) Color(0x26FFFFFF) else Color(0x19000000))
+}
+
+private class HaloState(val amount: Float, val color: Color)
+
+private fun DrawScope.drawPressHalo(halo: HaloState) {
+    if (halo.amount > 0f) drawCircle(halo.color.copy(alpha = halo.color.alpha * halo.amount), 12.67.dp.toPx())
 }
 
 @Composable
@@ -179,28 +223,52 @@ fun HmSwitch(
     glassBackdrop: HmBackdropState? = null,
 ) {
     val colors = HmTheme.colors
-    val color by animateColorAsState(if (checked) colors.brand else colors.track, tween(150))
-    val position by animateFloatAsState(if (checked) 1f else 0f, tween(200))
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    // Measured on HarmonyOS 7 the thumb never slides. From the tap: the thumb fades out where it is
+    // (0–160ms, linear), the track crossfades to its new color (150–310ms), and the thumb fades in at
+    // the other end (250–450ms, decelerating). No press effect.
+    val time = remember { Animatable(SwitchDuration) }
+    var from by remember { mutableStateOf(checked) }
+    LaunchedEffect(checked) {
+        if (from == checked && time.value >= SwitchDuration) return@LaunchedEffect
+        time.snapTo(0f)
+        time.animateTo(SwitchDuration, tween(SwitchDuration.toInt(), easing = LinearEasing))
+        from = checked
+    }
     Box(
         modifier.switchBox()
             .alpha(if (enabled) 1f else 0.4f)
-            .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange),
+            .toggleable(checked, remember { MutableInteractionSource() }, indication = null, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange),
         contentAlignment = Alignment.Center,
     ) {
         if (glassBackdrop != null) {
             HmGlass(glassBackdrop, Modifier.size(36.dp, 20.dp), CircleShape, HmGlassDefaults.thin()) {}
         }
         Canvas(Modifier.size(36.dp, 20.dp)) {
-            val track = if (glassBackdrop != null && !checked) color.copy(alpha = color.alpha * 0.75f) else color
+            val t = time.value
+            val moving = from != checked
+            val outAlpha = if (moving) 1f - (t / 160f).coerceIn(0f, 1f) else 0f
+            val trackMix = if (moving) FastOutSlowInEasing.transform(((t - 150f) / 160f).coerceIn(0f, 1f)) else 1f
+            val inAlpha = if (moving) LinearOutSlowInEasing.transform(((t - 250f) / 200f).coerceIn(0f, 1f)) else 1f
+            val fromColor = if (from) colors.brand else colors.track
+            val toColor = if (checked) colors.brand else colors.track
+            val color = androidx.compose.ui.graphics.lerp(fromColor, toColor, trackMix)
+            val track = if (glassBackdrop != null && color == colors.track) color.copy(alpha = color.alpha * 0.75f) else color
             drawRoundRect(track, cornerRadius = CornerRadius(size.height / 2))
-            val fraction = if (rtl) 1f - position else position
-            val x = size.height / 2 + (size.width - size.height) * fraction
-            drawCircle(Color(0x0C000000), 8.5.dp.toPx(), Offset(x, center.y + 1.dp.toPx()))
-            drawCircle(colors.thumb, 8.dp.toPx(), Offset(x, center.y))
+            fun thumb(on: Boolean, alpha: Float) {
+                if (alpha <= 0f) return
+                val fraction = if (on != rtl) 1f else 0f
+                val x = size.height / 2 + (size.width - size.height) * fraction
+                drawCircle(Color(0x0C000000).copy(alpha = 0.047f * alpha), 8.5.dp.toPx(), Offset(x, center.y + 1.dp.toPx()))
+                drawCircle(colors.thumb.copy(alpha = colors.thumb.alpha * alpha), 8.dp.toPx(), Offset(x, center.y))
+            }
+            if (moving) thumb(from, outAlpha)
+            thumb(checked, inAlpha)
         }
     }
 }
+
+private const val SwitchDuration = 450f
 
 
 internal fun DrawScope.drawCheckmark(ink: Color) {

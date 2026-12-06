@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.selection.selectable
@@ -118,6 +120,14 @@ private val BigStar = PathParser().parsePathString(
 /** The small star is the same outline in a 24-unit viewport (shifted by 2). */
 private val SmallStar = Path().apply { addPath(BigStar, Offset(-2f, -2f)) }
 
+/** ArkUI Swiper's page-turn motion: Compose's half-page / 400vp/s rules settling on ArkUI's spring. */
+@Composable
+internal fun swiperFlingBehavior(state: PagerState) =
+    PagerDefaults.flingBehavior(state, snapAnimationSpec = spring(SwiperDampingRatio, SwiperStiffness))
+
+private const val SwiperStiffness = 328f
+private val SwiperDampingRatio = 34f / (2f * kotlin.math.sqrt(SwiperStiffness))
+
 @Composable
 fun HmSwiper(
     state: PagerState,
@@ -128,7 +138,12 @@ fun HmSwiper(
     val colors = HmTheme.colors
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Box(modifier.clipToBounds()) {
-        HorizontalPager(state = state) { index ->
+        // Measured on HarmonyOS 7: a page turns past half a page or above ≈400vp/s (Compose's
+        // defaults), then settles on ArkUI's Swiper spring (stiffness 328, damping 34; ζ≈0.94).
+        HorizontalPager(
+            state = state,
+            flingBehavior = swiperFlingBehavior(state),
+        ) { index ->
             Box(Modifier.fillMaxWidth().semantics { contentDescription = pageDescription(index) }) {
                 page(index)
             }

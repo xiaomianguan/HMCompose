@@ -125,7 +125,11 @@ fun HmCheckbox(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: M
 fun HmRadioButton(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true)
 ```
 
-ArkUI `Checkbox` and `Radio`: 20vp circles that fill with the brand color and show a white check or dot. They occupy 29.33 × 48vp, like ArkUI's layout box.
+ArkUI `Checkbox` and `Radio`: 20vp circles that fill with the brand color and show a white check. They occupy 29.33 × 48vp, like ArkUI's layout box.
+
+- **Press:** a 12.67vp circular halo darkens linearly toward the press color over about 170ms.
+- **Checkbox:** the fill and check fade in within about 70ms of release.
+- **Radio:** a radio losing its selection clears at once. The newly selected one fills about 100ms after release, easing in and out over 200ms.
 
 ### HmSwitch
 
@@ -135,6 +139,12 @@ fun HmSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Mod
 ```
 
 ArkUI `Toggle({ type: ToggleType.Switch })`: a 36 × 20vp track with a 16vp thumb, occupying 40.67 × 48vp. With `glassBackdrop`, the track is drawn as thin glass over that content.
+
+As on HarmonyOS 7, the thumb never slides, and there's no press effect. Timed from the tap:
+
+1. The thumb fades out where it is (0–160ms).
+2. The track crossfades to its new color (150–310ms).
+3. The thumb fades in at the other end (250–450ms).
 
 ### HmChip
 
@@ -423,9 +433,50 @@ The floating glass bar on its own. It is 56vp tall and `80vp × n + 8vp` wide (f
 ```kotlin
 fun HmTabBar(labels: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier, containerColor: Color = HmTheme.colors.surface)
+fun HmTabBar(labels: List<String>, pagerState: PagerState, modifier: Modifier = Modifier,
+    containerColor: Color = HmTheme.colors.surface)
+fun HmTabContent(pagerState: PagerState, modifier: Modifier = Modifier, content: @Composable (page: Int) -> Unit)
 ```
 
-Top tabs (`SubTabBarStyle`): 56vp tall with the 16fp label 17vp from the top, and a 2vp underline 8vp below the label that slides between tabs.
+ArkUI `Tabs` with `SubTabBarStyle` tabs: 56vp tall, with the 16fp label 17vp from the top and a 2vp underline 8vp below the label. Switching tabs moves over Tabs' default 300ms `animationDuration`. The measured curve fits cubic-bezier(0.15, 0, 0.1, 1).
+
+With a `PagerState`, the bar behaves like ArkUI `Tabs`:
+
+- The underline follows `HmTabContent` while its pages are swiped.
+- Tapping a tab scrolls the content there, passing through the pages in between.
+- `HmTabContent` swipes with the Swiper's page-turn rules and spring.
+
+```kotlin
+val tabs = rememberPagerState { 3 }
+HmTabBar(listOf("Recent", "Saved", "Shared"), tabs)
+HmTabContent(tabs, Modifier.weight(1f)) { page -> /* ... */ }
+```
+
+### HmNavHost
+
+```kotlin
+fun <T : Any> HmNavHost(backStack: List<T>, onBack: () -> Unit, modifier: Modifier = Modifier,
+    content: @Composable (T) -> Unit)
+```
+
+A page stack with ArkUI `Navigation`'s page transition, measured on HarmonyOS 7. Pushing or popping an entry animates it:
+
+- The new page's edge sweeps in from the end while its content moves only half as far.
+- The page below slides 20% of the width toward the start and dims under a 10% black mask.
+- Both follow one critically damped spring (stiffness 325, damping 36.5), about 99% complete at 350ms.
+- Pop is the exact reverse.
+
+The host also handles the system back gesture (calling `onBack` while there is a page to pop), keeps each entry's saved state, blocks touches during a transition, and mirrors in RTL. Entries double as saved-state keys, so use stable, saveable values such as strings or enums.
+
+```kotlin
+val stack = remember { mutableStateListOf("home") }
+HmNavHost(stack, onBack = { stack.removeAt(stack.lastIndex) }) { entry ->
+    when (entry) {
+        "home" -> HomePage(onOpen = { stack.add("detail") })
+        else -> DetailPage()
+    }
+}
+```
 
 ### HmTabs
 
@@ -443,6 +494,8 @@ fun HmSwiper(state: PagerState, pageDescription: (Int) -> String, modifier: Modi
 ```
 
 ArkUI `Swiper` with its dot indicator: 6vp dots and a 12×6vp selected pill, 8vp apart, centered 15.67vp above the bottom edge.
+
+As measured on HarmonyOS 7, a release turns the page when the page is dragged past half its width, or when it's released faster than about 400vp/s. The page then settles on ArkUI's Swiper spring (stiffness 328, damping 34), with no overshoot.
 
 ### HmStepper
 
@@ -658,7 +711,7 @@ Immersive glass that blurs the content recorded by `hmBackdrop`. `HmGlassMateria
 
 ### HmOverscroll and HmScrollDefaults
 
-`HmOverscroll.Factory` is the ArkUI spring edge effect, installed by `HmTheme`. `HmScrollDefaults.flingBehavior()` is ArkUI's fling (exponential decay). See the [guide](Guide.md#scrolling).
+`HmOverscroll.Factory` is the ArkUI spring edge effect, installed by `HmTheme`. A fling bounces only when it actually hits an edge. The scrollable's own fling always runs, so a pager released mid-stretch still snaps to a page. `HmScrollDefaults.flingBehavior()` is ArkUI's fling (exponential decay). See the [guide](Guide.md#scrolling).
 
 ### HmSymbolEffects
 

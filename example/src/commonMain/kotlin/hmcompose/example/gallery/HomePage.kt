@@ -306,7 +306,7 @@ private fun OverlaysCard() {
 private fun PagingCard() {
     val pages = listOf("Mountains", "Lakes", "Forests")
     val pager = rememberPagerState { pages.size }
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    val tabs = rememberPagerState { 3 }
     var step by rememberSaveable { mutableIntStateOf(0) }
     val toast = LocalToast.current
     val gradients = listOf(
@@ -316,7 +316,13 @@ private fun PagingCard() {
     )
     HmCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(vertical = 8.dp)) {
-            HmTabs(listOf("Recent", "Saved", "Shared"), tab, { tab = it })
+            // ArkUI Tabs: the underline follows the swipeable content; tapping a tab scrolls to it.
+            HmTabBar(listOf("Recent", "Saved", "Shared"), tabs, containerColor = Color.Transparent)
+            HmTabContent(tabs, Modifier.fillMaxWidth().height(72.dp)) { page ->
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    HmText(listOf("3 recent files", "12 saved items", "Nothing shared yet")[page], color = HmTheme.colors.secondaryText)
+                }
+            }
             HmSwiper(pager, { pages[it] }, Modifier.fillMaxWidth().height(140.dp).padding(horizontal = 12.dp)) { page ->
                 Box(
                     Modifier.fillMaxSize().background(Brush.horizontalGradient(gradients[page]), RoundedCornerShape(16.dp)),
