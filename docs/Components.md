@@ -127,7 +127,7 @@ fun HmRadioButton(selected: Boolean, onClick: () -> Unit, modifier: Modifier = M
 
 ArkUI `Checkbox` and `Radio`: 20vp circles that fill with the brand color and show a white check. They occupy 29.33 × 48vp, like ArkUI's layout box.
 
-- **Press:** a 12.67vp circular halo darkens linearly toward the press color over about 170ms.
+- **Press:** a 12.67vp circular halo darkens linearly toward the press color over about 170ms. List rows and other `clickable` surfaces show their press color within a frame and clear it over about 50ms, as Settings' rows do.
 - **Checkbox:** the fill and check fade in within about 70ms of release.
 - **Radio:** a radio losing its selection clears at once. The newly selected one fills about 100ms after release, easing in and out over 200ms.
 
@@ -140,11 +140,14 @@ fun HmSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Mod
 
 ArkUI `Toggle({ type: ToggleType.Switch })`: a 36 × 20vp track with a 16vp thumb, occupying 40.67 × 48vp. With `glassBackdrop`, the track is drawn as thin glass over that content.
 
-As on HarmonyOS 7, the thumb never slides, and there's no press effect. Timed from the tap:
+Motion measured on the switches in the Settings app:
 
-1. The thumb fades out where it is (0–160ms).
-2. The track crossfades to its new color (150–310ms).
-3. The thumb fades in at the other end (250–450ms).
+- While pressed, the track darkens slightly.
+- From the release, the thumb slides to the other end in about 150ms, fast off the mark, and the track recolors with it.
+- The thumb is wrapped in a soft white glow while it moves.
+- Just after arriving, it dips to about 88% opacity for about 60ms.
+
+A bare ArkUI `Toggle` fades its thumb out and in instead. First-party apps don't.
 
 ### HmChip
 
@@ -391,7 +394,7 @@ fun HmPageScaffold(titleBar: @Composable () -> Unit, modifier: Modifier = Modifi
 
 A page laid out like first-party HarmonyOS apps (HdsNavigation in Settings and Gallery): the title bar is layered over the content, which scrolls underneath it. Pass the padding `content` receives to the scrolling container as content padding, so the first item starts below the bar.
 
-`GradientBlur` is HDS's `GRADIENT_BLUR` with the adaptive system material, measured against an HdsNavigation over test stripes and the Settings app:
+`GradientBlur` is HDS's `GRADIENT_BLUR` with the adaptive system material. It's drawn with a variable-radius Gaussian shader (AGSL on Android 13+, SkSL on other platforms) at half resolution. On a Moto G54, scrolling under it renders at an 11ms median frame time; 10.7% of frames miss their deadline, against 3% without the effect. Android 12 falls back to a single masked blur level. Its profile, measured against an HdsNavigation over test stripes and the Settings app:
 
 - The status bar strip turns opaque page color.
 - Below it, content is progressively blurred (σ ≈ 2.2vp, easing to 0 about 75vp further down) under a page-colored wash. The wash runs ≈86% → a ≈75% plateau → 0 by ≈82vp. In dark mode it's black, ≈57% → 38% → 0.
@@ -421,11 +424,16 @@ The 40vp circular glass button used in title bars.
 data class HmNavigationItem(val label: String, val icon: HmIcon)
 
 fun HmBottomTabs(items: List<HmNavigationItem>, selectedIndex: Int, onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier, maskColor: Color = HmTheme.colors.background,
-    content: @Composable (PaddingValues) -> Unit)
+    modifier: Modifier = Modifier, maskColor: Color = HmTheme.colors.background, edgeToEdge: Boolean = true,
+    material: HmGlassMaterial = HmGlassDefaults.hdsTabBar(), content: @Composable (PaddingValues) -> Unit)
 ```
 
-ArkUI `Tabs` with `BarPosition.End`, `barOverlap(true)`, and `barFloatingStyle` with `ImmersiveMaterial`. The content is recorded as the bar's glass backdrop and fades into `maskColor` behind the bar. `content` receives padding that clears the bar.
+The floating bottom tabs of first-party apps (HdsTabs `barFloatingStyle`, as in Gallery), measured over test stripes:
+
+- **The bar:** clear glass, the content beneath blurred at σ ≈ 11vp under about 35% white. In dark mode it's essentially clear blurred glass. `HmGlassDefaults.regular()` gives bare ArkUI's denser `ImmersiveMaterial` bar.
+- **The mask:** behind the bar, content fades toward `maskColor` (black in dark mode) over about 55vp above the navigation area. It reaches about 70% there (dark: about 50%) and about 80% at the screen's edge. There's no blur in the mask.
+
+`content` receives padding that clears the bar.
 
 With `edgeToEdge = true` (the default), content runs under the transparent Android navigation bar, and the bar floats above the bar's inset. Call `enableEdgeToEdge()` in the activity. `false` keeps everything above the inset.
 
@@ -660,7 +668,7 @@ fun HmBottomSheet(visible: Boolean, onDismissRequest: () -> Unit, title: String?
     size: HmSheetSize = HmSheetSize.Medium, content: @Composable ColumnScope.() -> Unit)
 ```
 
-ArkUI `bindSheet`: 60% (`Medium`) or 90% (`Large`) of the window, 32vp top corners, a 56vp header with a 20vp bold title and a 40vp close button, sliding up on ArkUI's critically damped spring.
+ArkUI `bindSheet`: 60% of the window (`Medium`), or up to 8vp below the status bar (`Large`, as the Files app's privacy sheet is), 32vp top corners, a 56vp header with a 20vp bold title and a 40vp close button, sliding up on ArkUI's critically damped spring.
 
 ### HmDropdownMenu
 
@@ -687,11 +695,16 @@ A HarmonyOS menu, measured against the Gallery app's menus. Call it inside the `
 ```kotlin
 enum class HmPopupPlacement { Bottom, Top }
 
-fun HmPopupTip(visible: Boolean, message: String, onDismissRequest: () -> Unit,
+fun BoxScope.HmPopupTip(visible: Boolean, message: String, onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier, placement: HmPopupPlacement = HmPopupPlacement.Bottom)
 ```
 
-ArkUI `bindPopup` tip. Place it in a `Box` with its anchor. A light bubble (20vp radius, at least 48vp tall, 16vp padding, 14fp text) with a 16×8vp rounded arrow, centered on the anchor with the arrow tip 8vp from it. It fades in over 250ms while sliding 8px toward the anchor, and hides in 100ms.
+A HarmonyOS tip bubble, measured against the Contacts app's tip. Call it inside the `Box` that holds its anchor.
+
+- **Shape:** a light bubble (20vp radius, 40vp tall, about 10.5vp of side padding, 14fp text) with a 16×8vp rounded arrow whose tip is 8vp from the anchor.
+- **Position:** centered on the anchor but kept 9.33vp from the window edges. The arrow still points at the anchor.
+- **Motion:** it fades in over 250ms while sliding 8px toward the anchor, and hides in 100ms.
+- **Layering:** it renders in the theme's overlay layer, so its shadow isn't clipped. It doesn't block touches: a tap outside dismisses it and still reaches the content beneath.
 
 ### HmOverlay
 

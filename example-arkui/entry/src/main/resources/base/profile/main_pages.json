@@ -3,4 +3,6 @@
     "pages/Paging",
     "pages/NavPush",
     "pages/Toggles",
-    "pages/HdsNav"]}
+    "pages/HdsNav",
+    "pages/SeedPhotos",
+    "pages/HdsTab"]}

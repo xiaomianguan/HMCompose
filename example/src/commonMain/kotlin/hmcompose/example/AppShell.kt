@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import hmcompose.HmGlassDefaults
 import hmcompose.HmBottomTabs
 import hmcompose.HmIcon
 import hmcompose.HmListGroup
@@ -48,7 +49,7 @@ fun AppShell(tabCount: Int = 3, modifier: Modifier = Modifier, mini: Boolean = f
         HmNavigationItem("Me", HmIcon.Settings),
     )).take(tabCount)
     // The window background (white, or black in dark mode, on HarmonyOS) shows in the system bar areas.
-    HmBottomTabs(items, tab, { tab = it }, modifier.fillMaxSize().background(if (HmTheme.dark) Color.Black else Color.White), edgeToEdge = false) { padding ->
+    HmBottomTabs(items, tab, { tab = it }, modifier.fillMaxSize().background(if (HmTheme.dark) Color.Black else Color.White), edgeToEdge = false, material = HmGlassDefaults.regular()) { padding ->
         SettingsPage(listOf("Settings", "Favorites", "Profile", "Messages", "Me")[tab], padding, mini)
     }
 }

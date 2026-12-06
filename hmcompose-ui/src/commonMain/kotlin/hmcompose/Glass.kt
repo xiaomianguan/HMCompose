@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
@@ -92,6 +93,18 @@ object HmGlassDefaults {
         )
     }
 
+    /**
+     * The HDS floating tab bar material first-party apps use (HdsTabs `barFloatingStyle` with the adaptive
+     * system material, as in Gallery). Measured over test stripes on HarmonyOS 7: the content beneath is
+     * blurred at σ ≈ 11vp under ≈35% white; in dark mode it is clear blurred glass.
+     */
+    @Composable
+    fun hdsTabBar(dark: Boolean = HmTheme.dark) = regular(dark).copy(
+        blurRadius = 19.dp,
+        saturation = 1f,
+        overlay = if (dark) Color(0x0A000000) else Color(0x59FFFFFF),
+    )
+
     /** Lighter variant for small controls (switch tracks, chips) placed on imagery. */
     @Composable
     fun thin(dark: Boolean = HmTheme.dark) = regular(dark).copy(
@@ -125,13 +138,24 @@ internal fun Modifier.hmGlassFill(backdrop: HmBackdropState?, shape: Shape, mate
             val key = SampleKey(version, dx, dy, size.width, size.height, radius, material.saturation)
             if (key != cache.key) {
                 cache.key = key
-                sample.renderEffect = if (radius > 0f) BlurEffect(radius, radius, TileMode.Clamp) else null
+                // The blur runs at 1/4 resolution and is scaled back up: identical for blurs this soft, and
+                // ~16× less GPU work (full-resolution blurs made scrolling janky on mid-range phones).
+                val down = if (radius >= 8f) GlassDownsample else 1f
+                sample.renderEffect = if (radius > 0f) BlurEffect(radius / down, radius / down, TileMode.Clamp) else null
                 sample.colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(material.saturation) })
                 sample.topLeft = IntOffset(-pad, -pad)
-                val area = IntSize(ceil(size.width).toInt() + pad * 2, ceil(size.height).toInt() + pad * 2)
+                sample.pivotOffset = Offset.Zero
+                sample.scaleX = down
+                sample.scaleY = down
+                val area = IntSize(
+                    ceil((ceil(size.width) + pad * 2) / down).toInt(),
+                    ceil((ceil(size.height) + pad * 2) / down).toInt(),
+                )
                 sample.record(area) {
-                    translate(dx + pad, dy + pad) {
-                        drawLayer(backdrop.layer)
+                    scale(1f / down, 1f / down, pivot = Offset.Zero) {
+                        translate(dx + pad, dy + pad) {
+                            drawLayer(backdrop.layer)
+                        }
                     }
                 }
             }
@@ -166,6 +190,9 @@ fun HmGlass(
         content = content,
     )
 }
+
+/** Resolution divisor for glass blurs (see [hmGlassFill]). */
+private const val GlassDownsample = 4f
 
 private data class SampleKey(
     val version: Int,

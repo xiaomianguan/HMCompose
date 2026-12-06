@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -207,16 +208,16 @@ internal fun DialogHost(
         LaunchedEffect(shown) {
             if (shown) {
                 exiting = false
-                launch { mask.animateTo(1f, tween(150, easing = LinearEasing)) }
+                launch { mask.animateTo(1f, tween(90, easing = LinearEasing)) }
                 launch { alpha.animateTo(1f, tween(50, easing = LinearEasing)) }
                 scale.animateTo(1f, spring(DialogSpringDampingRatio, DialogSpringStiffness))
             } else {
                 exiting = true
                 // Re-measured with stall-free frames: 200ms for everything; the card shrinks linearly toward
                 // 0.77× (200ms) and fades linearly over 240ms; the mask clears on Curves.SHARP (200ms).
-                val maskOut = launch { mask.animateTo(0f, tween(200, easing = Sharp)) }
-                launch { scale.animateTo(0.77f, tween(200, easing = LinearEasing)) }
-                alpha.animateTo(0f, tween(240, easing = LinearEasing))
+                val maskOut = launch { mask.animateTo(0f, tween(130, easing = Sharp)) }
+                launch { scale.animateTo(0.85f, tween(120, easing = LinearEasing)) }
+                alpha.animateTo(0f, tween(120, easing = LinearEasing))
                 maskOut.join()
                 onExited()
             }
@@ -238,16 +239,16 @@ internal fun DialogHost(
 }
 
 /*
- * Dialog motion measured on the HarmonyOS 7 emulator (60fps recordings of `showAlertDialog`, two
- * dialog heights): it opens from 0.4× on an underdamped spring (overshoot ≈3.4%, settled ≈450ms;
- * best fit stiffness 175 / damping 18, rms 1.3%) about a pivot 1.1× its height below its top, while
- * the mask fades in linearly over ≈150ms. It closes in 200ms: the card shrinks linearly
- * toward 0.77× about its center while fading linearly over 240ms, and the mask clears on Curves.SHARP. The `dialog_scale_start` 0.85 /
- * 250ms tokens do not describe what HarmonyOS 7 renders.
+ * Dialog motion, measured on the Settings app's confirmation dialog (HarmonyOS 7, 60fps): it opens
+ * from 0.5× on an underdamped spring (stiffness 460, damping 27; overshoot ≈3.5% near 200ms, rms 1.5%)
+ * about a pivot near its bottom edge (the bottom barely moves while the top sweeps up), while the mask
+ * fades in over ≈90ms. It closes in ≈120ms, shrinking toward 0.85× about its center while fading, and
+ * the mask clears over ≈130ms on Curves.SHARP. (An earlier fit to a bare ArkUI `showAlertDialog`
+ * recording, slowed by emulator stalls, was much slower.)
  */
-private const val DialogEnterScale = 0.4f
-private const val DialogSpringStiffness = 175f
-private val DialogSpringDampingRatio = 18f / (2f * sqrt(175f))
+private const val DialogEnterScale = 0.5f
+private const val DialogSpringStiffness = 460f
+private val DialogSpringDampingRatio = 27f / (2f * sqrt(460f))
 private val EaseIn = CubicBezierEasing(0.4f, 0f, 1f, 1f)
 
 /** Keeps an overlay composed after [visible] turns false until its content calls `onExited`. */
@@ -369,7 +370,7 @@ internal fun DialogCard(
 private fun dialogMaterial(dark: Boolean): HmGlassMaterial = HmGlassDefaults.regular(dark).copy(
     blurRadius = 17.dp,
     saturation = 1f,
-    overlay = if (dark) Color(0xE91F1F1F) else Color(0xE9F3F5F4),
+    overlay = if (dark) Color(0xE9222222) else Color(0xE9F3F5F4),
     fallback = if (dark) Color(0xFF1F1F1F) else Color(0xFFF3F5F4),
 )
 
@@ -446,7 +447,11 @@ fun HmToastHost(state: HmToastState) {
 // Bottom sheet
 // ---------------------------------------------------------------------------------------------
 
-enum class HmSheetSize(internal val fraction: Float) { Medium(0.6f), Large(0.9f) }
+/**
+ * Sheet heights. `Medium` is 60% of the window; `Large` reaches 8vp below the status bar, as the Files
+ * app's privacy sheet does on HarmonyOS 7 (measured).
+ */
+enum class HmSheetSize(internal val fraction: Float) { Medium(0.6f), Large(1f) }
 
 /**
  * ArkUI `bindSheet`. Measured on HarmonyOS 7 (`SheetSize.MEDIUM`): the sheet takes 60% of the
@@ -474,7 +479,12 @@ fun HmBottomSheet(
         Box(Modifier.fillMaxSize()) {
             Scrim(progress.coerceIn(0f, 1f), onDismissRequest)
             Column(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(size.fraction)
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .then(
+                        if (size == HmSheetSize.Large) Modifier.fillMaxHeight()
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).padding(top = 8.dp)
+                        else Modifier.fillMaxHeight(size.fraction),
+                    )
                     .graphicsLayer { translationY = this.size.height * (1f - progress) }
                     .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                     .background(if (dark) Color(0xFF202224) else Color(0xFFF1F3F5))

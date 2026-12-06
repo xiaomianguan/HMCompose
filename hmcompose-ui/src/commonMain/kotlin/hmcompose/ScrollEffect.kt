@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -37,6 +38,8 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlin.math.ceil
@@ -76,18 +79,17 @@ fun HmPageScaffold(
     val state = remember { ScrollEffectState() }
     val statusBar = WindowInsets.safeDrawing.only(WindowInsetsSides.Top).getTop(density)
     val dark = HmTheme.dark
-    // HDS fades the effect in over the first 8vp of scroll.
-    val strength by animateFloatAsState(
-        if (scrollEffect == HmScrollEffect.None) 0f
-        else (state.offset / with(density) { 8.dp.toPx() }).coerceIn(0f, 1f),
-        tween(0),
-    )
+    // HDS fades the effect in over the first 8vp of scroll. Read only while drawing, so scrolling
+    // doesn't recompose the page.
+    val fadePx = with(density) { 8.dp.toPx() }
+    val enabled = scrollEffect != HmScrollEffect.None
+    val strength = remember(state, fadePx, enabled) { { if (enabled) (state.offset / fadePx).coerceIn(0f, 1f) else 0f } }
     Box(modifier.fillMaxSize().background(background)) {
         Box(
             Modifier.fillMaxSize()
                 .nestedScroll(state.connection)
                 .hmGradientBlur(
-                    strength = { strength },
+                    strength = strength,
                     statusBar = statusBar.toFloat(),
                     barBottom = { statusBar + state.barHeight.toFloat() },
                     wash = if (dark) Color.Black else background,
@@ -129,11 +131,16 @@ private val WashDark = floatArrayOf(0.57f, 0.41f, 0.38f, 0.35f, 0.32f, 0.27f, 0.
 private val SigmaStopsVp = floatArrayOf(0f, 30f, 46f, 54f, 62f, 68f, 72f, 75f)
 private val SigmaVp = floatArrayOf(2.2f, 1.9f, 1.45f, 1.1f, 0.75f, 0.4f, 0.15f, 0f)
 
+/** Resolution divisor for the blur levels. */
+private const val BlurDownsample = 2f
+
 /** The blurred stack is blended over the sharp content at this opacity (measured residual detail ≈15%). */
 private const val DetailBlend = 0.85f
 
-/** Blur levels (σ in vp) stacked to approximate the continuous ramp. */
-private val Levels = floatArrayOf(0.55f, 1.1f, 1.65f, 2.2f)
+/** Blur levels (σ in vp) interpolated to approximate the continuous ramp. */
+private val Levels = floatArrayOf(0.73f, 1.47f, 2.2f)
+
+
 
 /** The extent of the effect below the status bar: a 56vp row plus HDS's 32vp mask extension, as measured. */
 private val EffectReachVp = 82f
@@ -152,9 +159,10 @@ internal fun Modifier.hmGradientBlur(
     dark: Boolean,
 ): Modifier {
     val content = rememberGraphicsLayer()
-    val blurred = Array(Levels.size) { rememberGraphicsLayer() }
-    val masked = Array(Levels.size) { rememberGraphicsLayer() }
-    val stack = rememberGraphicsLayer()
+    val cache = remember { BrushCache() }
+    val source = rememberGraphicsLayer()
+    val masked = rememberGraphicsLayer()
+    val band = rememberGraphicsLayer()
     return this.drawWithContent {
         val k = strength()
         if (k <= 0f) {
@@ -166,51 +174,108 @@ internal fun Modifier.hmGradientBlur(
         val shift = max(0f, barBottom() - statusBar - 56f * vp)
         val start = statusBar + shift
         val end = start + EffectReachVp * vp
+        // Gradients only change while the effect fades in or the bar resizes; rebuild them then.
+        val key = BrushKey(start, end, k, dark, vp)
+        if (cache.key != key) {
+            cache.key = key
+            cache.wash = washBrush(start, end, k, vp, wash, dark)
+            cache.fallbackMask = fallbackMask(start, end, k, vp)
+        }
         content.record { this@drawWithContent.drawContent() }
         drawLayer(content)
-        val band = IntSize(ceil(size.width).toInt(), ceil(end).toInt())
-        // Stack blurred copies; each fades in where the target sigma passes the previous level.
-        val layers = ArrayList<androidx.compose.ui.graphics.layer.GraphicsLayer>()
-        for (i in Levels.indices) {
-            val sigma = Levels[i] * vp
+        val bandSize = IntSize(ceil(size.width).toInt(), ceil(end).toInt())
+        // The blur: a variable-radius Gaussian shader over the band (two passes), laid over the sharp
+        // content at 85% (measured: ≈15% of the sharp detail shows through even at full blur).
+        // It runs at half resolution and is scaled back up: the same result for a blur this soft, for a
+        // quarter of the GPU work (full resolution saturated a mid-range phone's GPU).
+        // The status-bar strip is hidden under the opaque wash, so the blurred band starts just above the
+        // status bar's edge (12vp of margin for the blur's reach).
+        val cut = max(0f, start - 12f * vp).toInt()
+        val halfBand = IntSize(ceil(bandSize.width / BlurDownsample).toInt(), ceil((bandSize.height - cut) / BlurDownsample).toInt())
+        val fxKey = FxKey(start - cut, vp, k, halfBand)
+        if (cache.fxKey != fxKey) {
+            cache.fxKey = fxKey
+            cache.fx = progressiveBlurEffect(
+                (start - cut) / BlurDownsample, vp / BlurDownsample, k, halfBand.width.toFloat(), halfBand.height.toFloat(),
+            )
+        }
+        val fx = cache.fx
+        if (fx != null) {
+            band.renderEffect = fx
+            band.alpha = DetailBlend
+            band.pivotOffset = Offset.Zero
+            band.scaleX = BlurDownsample
+            band.scaleY = BlurDownsample
+            band.topLeft = IntOffset(0, cut)
+            band.record(halfBand) {
+                scale(1f / BlurDownsample, 1f / BlurDownsample, pivot = Offset.Zero) {
+                    translate(0f, -cut.toFloat()) { drawLayer(content) }
+                }
+            }
+            // Skia's runtime-shader filters paint beyond their layer (clamped edge pixels); keep the
+            // effect inside its band.
+            clipRect(top = cut.toFloat(), bottom = end) { drawLayer(band) }
+        } else {
+            // Without runtime shaders (Android 12): one blur level at half resolution, masked to the
+            // measured profile.
+            val half = IntSize(ceil(bandSize.width / BlurDownsample).toInt(), ceil(bandSize.height / BlurDownsample).toInt())
+            val sigma = Levels[1] * vp / BlurDownsample
             val radius = max(0f, (sigma - 0.5f) / 0.57735f)
-            val lower = if (i == 0) 0f else Levels[i - 1]
-            val stops = mutableListOf<Pair<Float, Color>>()
-            val steps = 24
-            for (s in 0..steps) {
-                val f = s / steps.toFloat()
-                val y = f * end
-                val d = (y - start) / vp
-                val target = if (y < start) Levels.last() else interpolate(SigmaStopsVp, SigmaVp, d)
-                val a = ((target - lower) / (Levels[i] - lower)).coerceIn(0f, 1f) * k
-                stops += f to Color.Black.copy(alpha = a)
+            source.renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
+            source.record(half) { scale(1f / BlurDownsample, 1f / BlurDownsample, pivot = Offset.Zero) { drawLayer(content) } }
+            masked.compositingStrategy = CompositingStrategy.Offscreen
+            masked.pivotOffset = Offset.Zero
+            masked.scaleX = BlurDownsample
+            masked.scaleY = BlurDownsample
+            masked.alpha = DetailBlend
+            masked.record(half) {
+                drawLayer(source)
+                scale(1f / BlurDownsample, 1f / BlurDownsample, pivot = Offset.Zero) {
+                    drawRect(cache.fallbackMask, size = Size(bandSize.width.toFloat(), bandSize.height.toFloat()), blendMode = BlendMode.DstIn)
+                }
             }
-            blurred[i].renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
-            blurred[i].record(band) { drawLayer(content) }
-            masked[i].compositingStrategy = CompositingStrategy.Offscreen
-            masked[i].record(band) {
-                drawLayer(blurred[i])
-                drawRect(Brush.verticalGradient(*stops.toTypedArray(), startY = 0f, endY = end), blendMode = BlendMode.DstIn)
-            }
-            layers += masked[i]
+            drawLayer(masked)
         }
-        // Measured: even where the blur is strongest, ≈15% of the sharp detail shows through.
-        stack.alpha = DetailBlend
-        stack.record(band) { layers.forEach { drawLayer(it) } }
-        drawLayer(stack)
         // Wash: opaque over the status bar, then the measured profile.
-        val profile = if (dark) WashDark else WashLight
-        val washStops = mutableListOf<Pair<Float, Color>>()
-        washStops += 0f to wash.copy(alpha = k)
-        washStops += (start / end) to wash.copy(alpha = k)
-        for (j in WashStopsVp.indices) {
-            val y = start + WashStopsVp[j] * vp
-            washStops += (y / end).coerceIn(0f, 1f) to wash.copy(alpha = profile[j] * k)
-        }
-        clipRect(bottom = end) {
-            drawRect(Brush.verticalGradient(*washStops.toTypedArray(), startY = 0f, endY = end), size = Size(size.width, end))
-        }
+        clipRect(bottom = end) { drawRect(cache.wash, size = Size(size.width, end)) }
     }
+}
+
+private data class BrushKey(val start: Float, val end: Float, val k: Float, val dark: Boolean, val density: Float)
+
+private data class FxKey(val start: Float, val vp: Float, val k: Float, val size: IntSize)
+
+private class BrushCache {
+    var key: BrushKey? = null
+    var fxKey: FxKey? = null
+    var fx: androidx.compose.ui.graphics.RenderEffect? = null
+    var fallbackMask: Brush = Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
+    var wash: Brush = Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
+}
+
+/** Fallback blur mask: opaque where the measured sigma is high, fading with it. */
+private fun fallbackMask(start: Float, end: Float, k: Float, vp: Float): Brush {
+    val steps = 16
+    val stops = Array(steps + 1) { i ->
+        val f = i / steps.toFloat()
+        val y = f * end
+        val target = if (y < start) SigmaVp.first() else interpolate(SigmaStopsVp, SigmaVp, (y - start) / vp)
+        f to Color.Black.copy(alpha = (target / SigmaVp.first()).coerceIn(0f, 1f) * k)
+    }
+    return Brush.verticalGradient(*stops, startY = 0f, endY = end)
+}
+
+/** The wash: opaque over the status bar, then the measured profile. */
+private fun washBrush(start: Float, end: Float, k: Float, vp: Float, wash: Color, dark: Boolean): Brush {
+    val profile = if (dark) WashDark else WashLight
+    val stops = ArrayList<Pair<Float, Color>>()
+    stops += 0f to wash.copy(alpha = k)
+    stops += (start / end) to wash.copy(alpha = k)
+    for (j in WashStopsVp.indices) {
+        val y = start + WashStopsVp[j] * vp
+        stops += (y / end).coerceIn(0f, 1f) to wash.copy(alpha = profile[j] * k)
+    }
+    return Brush.verticalGradient(*stops.toTypedArray(), startY = 0f, endY = end)
 }
 
 private fun interpolate(xs: FloatArray, ys: FloatArray, x: Float): Float {
@@ -224,3 +289,4 @@ private fun interpolate(xs: FloatArray, ys: FloatArray, x: Float): Float {
     }
     return ys.last()
 }
+

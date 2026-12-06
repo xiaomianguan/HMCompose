@@ -28,6 +28,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.CornerRadius
@@ -64,13 +73,14 @@ private val FrictionEasing = CubicBezierEasing(0.2f, 0f, 0.2f, 1f)
 
 /**
  * ArkUI `bindPopup` tip bubble. Measured on HarmonyOS 7: a light material bubble (#FAFAFA on a
- * light page) with a soft shadow, 20vp corner radius, 16vp horizontal padding, at least 48vp tall
- * (`bubble_min_mum_height`), 14fp `font_primary` text, and a 16×8vp arrow with a rounded tip whose
- * apex sits 8vp (`popup_target_space`) from the target. The bubble is centered on the target.
+ * light page) with a soft shadow, 20vp corner radius, ≈10.5vp visible side padding and 40vp tall as in
+ * first-party apps (Contacts), 14fp `font_primary` text, and a 16×8vp arrow with a rounded tip whose
+ * apex sits 8vp (`popup_target_space`) from the target. The bubble is centered on the target but kept
+ * 9.33vp from the window edges, its arrow still pointing at the target.
  * Place it in a `Box` together with its anchor.
  */
 @Composable
-fun HmPopupTip(
+fun BoxScope.HmPopupTip(
     visible: Boolean,
     message: String,
     onDismissRequest: () -> Unit,
@@ -96,31 +106,67 @@ fun HmPopupTip(
     val slide = (1f - FrictionEasing.transform(t)) * 8f * if (placement == HmPopupPlacement.Bottom) -1f else 1f
     val density = LocalDensity.current
     val gap = with(density) { 8.dp.roundToPx() }
-    val padY = with(density) { 16.dp.roundToPx() }
-    val provider = remember(gap, padY, placement) { TipPosition(gap, padY, placement) }
+    val margin = with(density) { 9.33.dp.roundToPx() }
+    var arrowShift by remember { mutableStateOf(0) }
     val dark = HmTheme.dark
-    val shape = remember(placement) { TipShape(placement) }
-    Popup(popupPositionProvider = provider, onDismissRequest = onDismissRequest, properties = PopupProperties(focusable = false)) {
-        Box(Modifier.graphicsLayer { this.alpha = alpha; translationY = slide }.padding(horizontal = 24.dp, vertical = 16.dp)) {
-            Box(
-                modifier
-                    .dropShadow(shape, Shadow(16.dp, Color(if (dark) 0x40000000 else 0x1F000000), offset = DpOffset(0.dp, 4.dp)))
-                    .clip(shape)
-                    .background(if (dark) Color(0xFF3A3B3C) else Color(0xFFFAFAFA))
-                    .padding(top = if (placement == HmPopupPlacement.Bottom) 8.dp else 0.dp, bottom = if (placement == HmPopupPlacement.Top) 8.dp else 0.dp)
-                    .defaultMinSize(minHeight = 48.dp)
-                    .widthIn(max = 328.dp)
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                HmText(message, style = HmTheme.typography.bodyM, color = HmTheme.colors.text)
+    val shape = remember(placement, arrowShift) { TipShape(placement, arrowShift.toFloat()) }
+    var anchor by remember { mutableStateOf(Rect.Zero) }
+    Box(Modifier.matchParentSize().onGloballyPositioned { anchor = it.boundsInRoot() })
+    // Drawn in the theme's overlay layer, so it can reach the window edges (and keep its shadow) without a
+    // separate popup window. It doesn't block touches: a touch outside the bubble dismisses it and still
+    // reaches what lies beneath.
+    HmOverlay {
+        var origin by remember { mutableStateOf(Offset.Zero) }
+        var bubbleBounds by remember { mutableStateOf(Rect.Zero) }
+        Box(
+            Modifier.fillMaxSize()
+                .onGloballyPositioned { origin = it.positionInRoot() }
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val down = event.changes.firstOrNull { it.pressed && !it.previousPressed } ?: continue
+                            if (!bubbleBounds.contains(down.position + origin)) onDismissRequest()
+                        }
+                    }
+                },
+        ) {
+            Layout(
+                content = {
+                    Box(
+                        modifier
+                            .graphicsLayer { this.alpha = alpha; translationY = slide }
+                            .onGloballyPositioned { bubbleBounds = it.boundsInRoot() }
+                            .dropShadow(shape, Shadow(16.dp, Color(if (dark) 0x40000000 else 0x1F000000), offset = DpOffset(0.dp, 4.dp)))
+                            .clip(shape)
+                            .background(if (dark) Color(0xFF3A3B3C) else Color(0xFFFAFAFA))
+                            .padding(top = if (placement == HmPopupPlacement.Bottom) 8.dp else 0.dp, bottom = if (placement == HmPopupPlacement.Top) 8.dp else 0.dp)
+                            // First-party tips (Contacts) are 40vp tall with ≈10.5vp of visible side padding.
+                            .defaultMinSize(minHeight = 40.dp)
+                            .widthIn(max = 328.dp)
+                            .padding(horizontal = 10.5.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        HmText(message, style = HmTheme.typography.bodyM, color = HmTheme.colors.text)
+                    }
+                },
+            ) { measurables, constraints ->
+                val p = measurables.first().measure(constraints.copy(minWidth = 0, minHeight = 0))
+                val a = anchor.translate(-origin)
+                // Centered on the anchor, kept `margin` (9.33vp, measured in Contacts) from the edges; the arrow
+                // moves off-center by however far the bubble had to shift.
+                val centered = a.center.x.toInt() - p.width / 2
+                val left = centered.coerceIn(margin, (constraints.maxWidth - margin - p.width).coerceAtLeast(margin))
+                arrowShift = centered - left
+                val y = if (placement == HmPopupPlacement.Bottom) a.bottom.toInt() + gap else a.top.toInt() - gap - p.height
+                layout(constraints.maxWidth, constraints.maxHeight) { p.place(left, y) }
             }
         }
     }
 }
 
 /** Rounded bubble plus a 16×8vp arrow (rounded tip) on the side facing the target. */
-private class TipShape(private val placement: HmPopupPlacement) : Shape {
+private class TipShape(private val placement: HmPopupPlacement, private val arrowShift: Float = 0f) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
         val arrowH = with(density) { 8.dp.toPx() }
         val arrowW = with(density) { 16.dp.toPx() }
@@ -130,7 +176,7 @@ private class TipShape(private val placement: HmPopupPlacement) : Shape {
         val bottom = if (placement == HmPopupPlacement.Top) size.height - arrowH else size.height
         val path = Path().apply {
             addRoundRect(RoundRect(0f, top, size.width, bottom, CornerRadius(radius.coerceAtMost((bottom - top) / 2))))
-            val cx = size.width / 2
+            val cx = (size.width / 2 + arrowShift).coerceIn(radius + arrowW / 2, size.width - radius - arrowW / 2)
             if (placement == HmPopupPlacement.Bottom) {
                 moveTo(cx - arrowW / 2, top + 0.5f)
                 lineTo(cx - tip, tip)
@@ -145,16 +191,6 @@ private class TipShape(private val placement: HmPopupPlacement) : Shape {
             close()
         }
         return Outline.Generic(path)
-    }
-}
-
-/** Centers the bubble on the anchor with the arrow apex `gap` from it; `padY` is the shadow room above/below. */
-private class TipPosition(private val gap: Int, private val padY: Int, private val placement: HmPopupPlacement) : PopupPositionProvider {
-    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
-        val x = anchorBounds.center.x - popupContentSize.width / 2
-        val y = if (placement == HmPopupPlacement.Bottom) anchorBounds.bottom + gap - padY
-        else anchorBounds.top - gap - popupContentSize.height + padY
-        return IntOffset(x.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)), y)
     }
 }
 

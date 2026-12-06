@@ -184,13 +184,13 @@ private fun menuDrift(t: Float): Pair<Float, Float> {
     return (a.dx + (b.dx - a.dx) * f) to (a.dy + (b.dy - a.dy) * f)
 }
 
-/** The measured menu material: content blurred at σ ≈ 10vp under white at ≈62% (dark: black at ≈60%). */
+/** The measured menu material: content blurred at σ ≈ 10vp under white at ≈62% (dark: #1D1D1D at ≈62%, reading #121212 over black as in Gallery). */
 @Composable
 private fun menuMaterial(): HmGlassMaterial {
     val dark = HmTheme.dark
     return HmGlassDefaults.regular(dark).copy(
         blurRadius = 17.dp,
-        overlay = if (dark) Color(0x99121212) else Color(0x9EFFFFFF),
+        overlay = if (dark) Color(0x9E1D1D1D) else Color(0x9EFFFFFF),
         fallback = if (dark) Color(0xFF121212) else Color(0xFFFCFDFF),
         saturation = 1f,
         rimWidth = if (dark) 0.67.dp else 0.dp,

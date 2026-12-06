@@ -359,9 +359,12 @@ fun HmBottomTabs(
     modifier: Modifier = Modifier,
     maskColor: Color = HmTheme.colors.background,
     edgeToEdge: Boolean = true,
+    /** The bar's glass; [HmGlassDefaults.regular] gives bare ArkUI's `ImmersiveMaterial` bar. */
+    material: HmGlassMaterial = HmGlassDefaults.hdsTabBar(),
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val backdrop = rememberHmBackdrop()
+    val dark = HmTheme.dark
     val insets = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
     val navBar = with(LocalDensity.current) { insets.getBottom(this).toDp() }
     // Edge to edge (the Android default): content and the fade mask run under the system navigation bar and
@@ -372,18 +375,27 @@ fun HmBottomTabs(
     Box(if (edgeToEdge) modifier else modifier.windowInsetsPadding(insets)) {
         Box(Modifier.fillMaxSize().hmBackdrop(backdrop)) {
             content(PaddingValues(bottom = clearance))
-            val mask = remember(maskColor) {
-                // HDS tab mask: ~0.8 alpha at the bottom easing to 0 at the top (measured on HarmonyOS 7).
-                val stops: Array<Pair<Float, Color>> = Array(9) { step ->
-                    val fromTop = step / 8f
-                    val t = 1f - fromTop
-                    fromTop to maskColor.copy(alpha = maskColor.alpha * 0.8f * (1f - t.pow(1.6f)))
+            // HDS tab gradient mask, measured (HdsTabs over test stripes and Gallery): a wash toward the page
+            // color (dark: black) easing in over ≈55vp above the navigation area, reaching ≈70% (dark ≈50%)
+            // at its top and ≈80% (≈57%) at the screen's bottom edge. No blur.
+            val density = LocalDensity.current
+            val maskHeight = MaskReachVp.dp + bottom
+            val mask = remember(maskColor, dark, bottom, density) {
+                val total = with(density) { maskHeight.toPx() }
+                val reach = with(density) { MaskReachVp.dp.toPx() }
+                val wash = if (dark) Color.Black else maskColor
+                val scale = if (dark) 0.72f else 1f
+                val stops = ArrayList<Pair<Float, Color>>()
+                for (i in MaskStopsVp.indices) {
+                    val y = reach - with(density) { MaskStopsVp[i].dp.toPx() }
+                    stops += (y / total).coerceIn(0f, 1f) to wash.copy(alpha = MaskAlpha[i] * scale)
                 }
-                Brush.verticalGradient(*stops)
+                stops += 1f to wash.copy(alpha = (if (bottom > 0.dp) 0.8f else MaskAlpha.last()) * scale)
+                Brush.verticalGradient(*stops.toTypedArray())
             }
             Box(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                    .height(HmBottomTabsDefaults.MaskHeight + bottom).background(mask),
+                    .height(maskHeight).background(mask),
             )
         }
         HmFloatingTabBar(
@@ -392,9 +404,15 @@ fun HmBottomTabs(
             onSelect,
             Modifier.align(Alignment.BottomCenter).padding(bottom = HmBottomTabsDefaults.BarBottomMargin + bottom),
             backdrop = backdrop,
+            material = material,
         )
     }
 }
+
+/** Distance (vp) above the navigation area over which the tab mask fades in, and its measured alpha. */
+private const val MaskReachVp = 55f
+private val MaskStopsVp = floatArrayOf(55f, 50.7f, 44f, 37.3f, 30.7f, 24f, 17.3f, 10.7f, 4f, 0f)
+private val MaskAlpha = floatArrayOf(0f, 0.026f, 0.078f, 0.155f, 0.267f, 0.38f, 0.5f, 0.6f, 0.67f, 0.70f)
 
 /** Start button of [HmEditableTitleBar] (ArkUI `EditableLeftIconType`). */
 enum class HmEditableIcon { Cancel, Back }

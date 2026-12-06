@@ -18,7 +18,8 @@ import kotlinx.coroutines.launch
 /**
  * HarmonyOS press feedback for `clickable` surfaces: `ohos_id_color_click_effect` (#19000000, dark
  * #26FFFFFF) while pressed and `ohos_id_color_hover` (#0C000000, dark #19FFFFFF) under a mouse pointer,
- * fading on Curves.SHARP (100ms in, 250ms out). Unlike Compose's default there is no focus tint.
+ * appearing within a frame and clearing over ≈50ms, as on Settings' list rows (measured, HarmonyOS 7;
+ * hover fades over 250ms). Unlike Compose's default there is no focus tint.
  */
 internal class HmIndication(private val dark: Boolean) : IndicationNodeFactory {
     override fun create(interactionSource: InteractionSource): DelegatableNode = HmIndicationNode(interactionSource, dark)
@@ -44,7 +45,7 @@ private class HmIndicationNode(private val source: InteractionSource, private va
                     is HoverInteraction.Enter -> hovers++
                     is HoverInteraction.Exit -> hovers = (hovers - 1).coerceAtLeast(0)
                 }
-                launch { pressed.animateTo(if (presses > 0) 1f else 0f, tween(if (presses > 0) 100 else 250, easing = Sharp)) { invalidateDraw() } }
+                launch { pressed.animateTo(if (presses > 0) 1f else 0f, tween(if (presses > 0) 16 else 50, easing = Sharp)) { invalidateDraw() } }
                 launch { hovered.animateTo(if (hovers > 0) 1f else 0f, tween(250, easing = Sharp)) { invalidateDraw() } }
             }
         }

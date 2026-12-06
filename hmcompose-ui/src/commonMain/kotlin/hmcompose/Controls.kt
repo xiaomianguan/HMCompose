@@ -9,7 +9,14 @@ import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.snapshotFlow
+import kotlin.math.abs
 import kotlinx.coroutines.delay
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -224,51 +231,64 @@ fun HmSwitch(
 ) {
     val colors = HmTheme.colors
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    // Measured on HarmonyOS 7 the thumb never slides. From the tap: the thumb fades out where it is
-    // (0–160ms, linear), the track crossfades to its new color (150–310ms), and the thumb fades in at
-    // the other end (250–450ms, decelerating). No press effect.
-    val time = remember { Animatable(SwitchDuration) }
-    var from by remember { mutableStateOf(checked) }
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    // Measured on the Settings app's switches (HarmonyOS 7, 60fps): while pressed the track darkens
+    // slightly; from the release the thumb slides to the other end in ≈150ms, fast off the mark, as the
+    // track recolors with it, wrapped in a soft white glow while moving; just after arriving the thumb
+    // dips to ≈88% opacity for ≈60ms. (A bare ArkUI Toggle instead fades its thumb out and in.)
+    val position = remember { Animatable(if (checked) 1f else 0f) }
+    val dip = remember { Animatable(0f) }
     LaunchedEffect(checked) {
-        if (from == checked && time.value >= SwitchDuration) return@LaunchedEffect
-        time.snapTo(0f)
-        time.animateTo(SwitchDuration, tween(SwitchDuration.toInt(), easing = LinearEasing))
-        from = checked
+        val target = if (checked) 1f else 0f
+        if (position.value == target) return@LaunchedEffect
+        coroutineScope {
+            launch {
+                // The dip starts as the thumb arrives, not when the spring's tail settles.
+                snapshotFlow { abs(position.value - target) < 0.02f }.first { it }
+                dip.animateTo(1f, tween(30, easing = LinearEasing))
+                dip.animateTo(0f, tween(50, easing = LinearEasing))
+            }
+            position.animateTo(target, spring(dampingRatio = 1f, stiffness = 1500f, visibilityThreshold = 0.002f))
+        }
     }
+    val press by animateFloatAsState(if (pressed) 1f else 0f, tween(if (pressed) 50 else 100, easing = LinearEasing))
     Box(
         modifier.switchBox()
             .alpha(if (enabled) 1f else 0.4f)
-            .toggleable(checked, remember { MutableInteractionSource() }, indication = null, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange),
+            .toggleable(checked, interaction, indication = null, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange),
         contentAlignment = Alignment.Center,
     ) {
         if (glassBackdrop != null) {
             HmGlass(glassBackdrop, Modifier.size(36.dp, 20.dp), CircleShape, HmGlassDefaults.thin()) {}
         }
+        val pressTint = if (HmTheme.dark) Color(0x14FFFFFF) else Color(0x0C000000)
         Canvas(Modifier.size(36.dp, 20.dp)) {
-            val t = time.value
-            val moving = from != checked
-            val outAlpha = if (moving) 1f - (t / 160f).coerceIn(0f, 1f) else 0f
-            val trackMix = if (moving) FastOutSlowInEasing.transform(((t - 150f) / 160f).coerceIn(0f, 1f)) else 1f
-            val inAlpha = if (moving) LinearOutSlowInEasing.transform(((t - 250f) / 200f).coerceIn(0f, 1f)) else 1f
-            val fromColor = if (from) colors.brand else colors.track
-            val toColor = if (checked) colors.brand else colors.track
-            val color = androidx.compose.ui.graphics.lerp(fromColor, toColor, trackMix)
-            val track = if (glassBackdrop != null && color == colors.track) color.copy(alpha = color.alpha * 0.75f) else color
+            val p = position.value.coerceIn(0f, 1f)
+            val base = androidx.compose.ui.graphics.lerp(colors.track, colors.brand, p)
+            val track = if (glassBackdrop != null && p < 0.5f) base.copy(alpha = base.alpha * 0.75f) else base
             drawRoundRect(track, cornerRadius = CornerRadius(size.height / 2))
-            fun thumb(on: Boolean, alpha: Float) {
-                if (alpha <= 0f) return
-                val fraction = if (on != rtl) 1f else 0f
-                val x = size.height / 2 + (size.width - size.height) * fraction
-                drawCircle(Color(0x0C000000).copy(alpha = 0.047f * alpha), 8.5.dp.toPx(), Offset(x, center.y + 1.dp.toPx()))
-                drawCircle(colors.thumb.copy(alpha = colors.thumb.alpha * alpha), 8.dp.toPx(), Offset(x, center.y))
+            if (press > 0f && p < 0.5f) drawRoundRect(pressTint.copy(alpha = pressTint.alpha * press), cornerRadius = CornerRadius(size.height / 2))
+            val fraction = if (rtl) 1f - position.value else position.value
+            val x = size.height / 2 + (size.width - size.height) * fraction
+            val c = Offset(x, center.y)
+            // The glow peaks mid-slide (≈2vp wider than the thumb).
+            val moving = 4f * p * (1f - p)
+            if (moving > 0.01f) {
+                drawCircle(
+                    Brush.radialGradient(
+                        0.75f to colors.thumb.copy(alpha = moving),
+                        1f to colors.thumb.copy(alpha = 0f),
+                        center = c, radius = 10.dp.toPx(),
+                    ),
+                    10.dp.toPx(), c,
+                )
             }
-            if (moving) thumb(from, outAlpha)
-            thumb(checked, inAlpha)
+            drawCircle(Color(0x0C000000), 8.5.dp.toPx(), Offset(x, center.y + 1.dp.toPx()))
+            drawCircle(colors.thumb.copy(alpha = colors.thumb.alpha * (1f - 0.12f * dip.value)), 8.dp.toPx(), c)
         }
     }
 }
-
-private const val SwitchDuration = 450f
 
 
 internal fun DrawScope.drawCheckmark(ink: Color) {

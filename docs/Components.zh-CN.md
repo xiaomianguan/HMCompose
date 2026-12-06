@@ -127,7 +127,7 @@ fun HmRadioButton(selected: Boolean, onClick: () -> Unit, modifier: Modifier = M
 
 ArkUI `Checkbox` 与 `Radio`：20vp 圆形，选中后填充品牌色并显示白色对勾。与 ArkUI 的布局盒一样占用 29.33 × 48vp。
 
-- **按下：**12.67vp 的圆形光晕在约 170ms 内线性加深到按压色。
+- **按下：**12.67vp 的圆形光晕在约 170ms 内线性加深到按压色。列表行等 `clickable` 区域与设置应用的列表行一致：一帧内显示按压色，约 50ms 内消失。
 - **Checkbox：**松手后约 70ms 内，填充与对勾一起淡入。
 - **Radio：**失去选中的单选框立即清除；新选中的在松手约 100ms 后开始填充，以 200ms 缓入缓出完成。
 
@@ -140,11 +140,14 @@ fun HmSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Mod
 
 ArkUI `Toggle({ type: ToggleType.Switch })`：36 × 20vp 轨道、16vp 滑块，占用 40.67 × 48vp。传入 `glassBackdrop` 时，轨道以轻薄玻璃的形式绘制在该内容之上。
 
-与 HarmonyOS 7 一致，滑块不会滑动，也没有按压效果。从点击开始计时：
+动效依据设置应用中的开关实测：
 
-1. 滑块在原位淡出（0–160ms）。
-2. 轨道颜色渐变为新颜色（150–310ms）。
-3. 滑块在另一端淡入（250–450ms）。
+- 按下时轨道略微变暗。
+- 松手后滑块约 150ms 滑到另一端，起步迅速，轨道颜色随之变化。
+- 滑块移动时带有柔和的白色光晕。
+- 到位后不透明度短暂降至约 88%，持续约 60ms。
+
+原生 ArkUI `Toggle` 则是让滑块淡出再淡入，第一方应用并非如此。
 
 ### HmChip
 
@@ -391,7 +394,7 @@ fun HmPageScaffold(titleBar: @Composable () -> Unit, modifier: Modifier = Modifi
 
 按 HarmonyOS 第一方应用的方式布局页面（设置与图库中的 HdsNavigation）：标题栏叠加在内容之上，内容在其下方滚动。请把 `content` 收到的内边距作为滚动容器的内容内边距传入，使第一项从标题栏下方开始。
 
-`GradientBlur` 即 HDS 的 `GRADIENT_BLUR` 搭配自适应系统材质，依据测试条纹上的 HdsNavigation 与设置应用实测：
+`GradientBlur` 即 HDS 的 `GRADIENT_BLUR` 搭配自适应系统材质，以可变半径的高斯着色器（Android 13+ 上为 AGSL，其他平台为 SkSL）在半分辨率下绘制。在 Moto G54 上于其下方滚动时，帧时间中位数为 11ms；10.7% 的帧未能按时完成，无该效果时为 3%。Android 12 回退为单级遮罩模糊。该效果依据测试条纹上的 HdsNavigation 与设置应用实测：
 
 - 状态栏区域变为不透明的页面颜色。
 - 其下方的内容被渐进模糊（σ 约 2.2vp，在约 75vp 内减为 0），上方叠加页面颜色的蒙层。蒙层约 86% → 约 75% 的平台 → 在约 82vp 处为 0。深色模式为黑色，约 57% → 38% → 0。
@@ -421,11 +424,16 @@ fun HmTitleBarButton(icon: HmIcon, description: String, onClick: () -> Unit, mod
 data class HmNavigationItem(val label: String, val icon: HmIcon)
 
 fun HmBottomTabs(items: List<HmNavigationItem>, selectedIndex: Int, onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier, maskColor: Color = HmTheme.colors.background,
-    content: @Composable (PaddingValues) -> Unit)
+    modifier: Modifier = Modifier, maskColor: Color = HmTheme.colors.background, edgeToEdge: Boolean = true,
+    material: HmGlassMaterial = HmGlassDefaults.hdsTabBar(), content: @Composable (PaddingValues) -> Unit)
 ```
 
-ArkUI `Tabs`，配合 `BarPosition.End`、`barOverlap(true)` 以及使用 `ImmersiveMaterial` 的 `barFloatingStyle`。内容会被记录为标签栏的玻璃背景，并在标签栏后方渐隐为 `maskColor`；`content` 接收用于避开标签栏的内边距。
+第一方应用的悬浮底部标签（HdsTabs `barFloatingStyle`，与图库一致），依据测试条纹实测：
+
+- **标签栏：**通透的玻璃，下方内容以 σ 约 11vp 模糊，上方叠加约 35% 白色；深色模式下基本为通透的模糊玻璃。`HmGlassDefaults.regular()` 则为原生 ArkUI 更厚重的 `ImmersiveMaterial` 标签栏。
+- **遮罩：**标签栏后方的内容在导航栏区域上方约 55vp 内渐变为 `maskColor`（深色模式为黑色），在导航栏区域处约 70%（深色约 50%），屏幕边缘约 80%。遮罩不含模糊。
+
+`content` 接收用于避开标签栏的内边距。
 
 `edgeToEdge = true`（默认）时，内容延伸到透明的 Android 导航栏下方，标签栏悬浮在导航栏区域之上。请在 Activity 中调用 `enableEdgeToEdge()`。设为 `false` 时，所有内容都保持在导航栏区域之上。
 
@@ -660,7 +668,7 @@ fun HmBottomSheet(visible: Boolean, onDismissRequest: () -> Unit, title: String?
     size: HmSheetSize = HmSheetSize.Medium, content: @Composable ColumnScope.() -> Unit)
 ```
 
-ArkUI `bindSheet`：占窗口高度的 60%（`Medium`）或 90%（`Large`），顶部圆角 32vp，56vp 标题区包含 20vp 粗体标题与 40vp 关闭按钮，沿 ArkUI 的临界阻尼弹簧滑入。
+ArkUI `bindSheet`：占窗口高度的 60%（`Medium`），或延伸到状态栏下方 8vp 处（`Large`，与文件管理应用的隐私面板一致），顶部圆角 32vp，56vp 标题区包含 20vp 粗体标题与 40vp 关闭按钮，沿 ArkUI 的临界阻尼弹簧滑入。
 
 ### HmDropdownMenu
 
@@ -687,11 +695,16 @@ HarmonyOS 菜单，依据图库应用的菜单实测。请在包含锚点的 `Bo
 ```kotlin
 enum class HmPopupPlacement { Bottom, Top }
 
-fun HmPopupTip(visible: Boolean, message: String, onDismissRequest: () -> Unit,
+fun BoxScope.HmPopupTip(visible: Boolean, message: String, onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier, placement: HmPopupPlacement = HmPopupPlacement.Bottom)
 ```
 
-ArkUI `bindPopup` 提示气泡。将其与锚点放在同一个 `Box` 中。浅色气泡（圆角 20vp，最小高度 48vp，内边距 16vp，14fp 文字）带 16×8vp 圆头箭头，以锚点为中心对齐，箭头尖端距锚点 8vp。出现时在 250ms 内淡入并向锚点滑动 8px，隐藏用时 100ms。
+HarmonyOS 提示气泡，依据联系人应用的提示实测。请在包含锚点的 `Box` 中调用。
+
+- **外形：**浅色气泡（圆角 20vp，高 40vp，两侧可见内边距约 10.5vp，14fp 文字），带 16×8vp 圆头箭头，箭头尖端距锚点 8vp。
+- **位置：**以锚点为中心，但与窗口边缘至少保持 9.33vp，箭头仍指向锚点。
+- **动效：**出现时在 250ms 内淡入并向锚点滑动 8px，隐藏用时 100ms。
+- **层级：**绘制在主题的浮层中，阴影不会被裁剪。它不拦截触摸：点击外部会关闭气泡，触摸仍会传到下方内容。
 
 ### HmOverlay
 

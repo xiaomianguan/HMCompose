@@ -278,6 +278,14 @@ From here on the reference is the first-party apps on the emulator (`com.huawei.
 | Menus (Gallery overflow) | blurred glass (σ ≈ 10vp under ≈62% white); grows from the anchor corner, opaque in ≈50ms, ≈14vp sideways and ≈8vp down drift; closes in ≈120ms, fading while shrinking toward the anchor | same motion and material; previously no close animation, no blur, and a 9vp drift |
 | Dialogs (Gallery "New album") | card color at ≈91.5% over the content blurred at σ ≈ 10vp | same (fit rms ≈1 level) |
 | Page push / pop (Settings > WLAN) | same mechanism as `HmNavHost`: clipped reveal, 20% parallax, dim | old-page offsets agree within emulator-stall noise |
+| Bottom tab bar (Gallery, HdsTabs) | clear glass: σ ≈ 11vp blur under ≈35% white (dark: clear); behind it a wash toward the page color over ≈55vp, ≈70% at the navigation area (dark ≈50%), with no blur | `HmGlassDefaults.hdsTabBar()` and the measured mask: wash within 1–4 levels per row, bar blur contrast equal on wide stripes |
+| Popup tip (Contacts) | 40vp tall, ≈10.5vp side padding, kept 9.33vp from the screen edge with the arrow still on the anchor | text and bubble within 3px; drawn in the overlay so the shadow isn't clipped |
+| Dialog motion (Settings "Restore defaults?") | opens from 0.5× on a spring (stiffness 460, damping 27; ≈3.5% overshoot near 200ms) about a pivot near its bottom; mask in ≈90ms; closes in ≈120ms to ≈0.85× | same parameters (fit rms 1.5%); the old fit to a bare ArkUI dialog was far slower |
+| Dark materials (Gallery) | menu reads #121212 over black; dialog #222222 at ≈91.5% with the same show-through as light | dialog fitted (rms ≈1 level); the dark menu's transparency is assumed equal to light mode's |
+| Switch (Settings) | the thumb slides in ≈150ms with a soft glow, the track recolors with it, the thumb dips to ≈88% just after arriving; the track darkens while pressed | per-frame position within a few hundredths; glow and dip timing match (a bare ArkUI Toggle fades instead) |
+| List row press (Settings) | 10% black on a 16vp-rounded row inset 4vp, on within a frame, off within a frame or two | press color now appears within a frame and clears over ≈50ms |
+| Large sheet (Files privacy sheet) | top 8vp below the status bar; slides on a critically damped spring | `HmSheetSize.Large` now reaches the status bar + 8vp |
+| Title-bar blur performance (Moto G54) | — | variable-radius Gaussian shader at half resolution: 11ms median frame, 10.7% janky frames while scrolling (3% without the effect); the first layered implementation ran at 27–53ms |
 
 ## Not yet verified
 
