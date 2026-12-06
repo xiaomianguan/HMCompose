@@ -24,7 +24,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -165,12 +170,16 @@ fun HmSlider(
     }
 }
 
+/** ArkUI `ProgressType` styles supported by [HmProgress]. */
+enum class HmProgressType { Linear, Ring, Eclipse, Capsule }
+
 @Composable
 fun HmProgress(
     value: Float,
     modifier: Modifier = Modifier,
-    circular: Boolean = false,
+    type: HmProgressType = HmProgressType.Linear,
 ) {
+    val circular = type == HmProgressType.Ring
     val target = value.fraction()
     val fraction by animateFloatAsState(
         target,
@@ -184,11 +193,47 @@ fun HmProgress(
     val ringTrack = if (dark) Color(0x19FFFFFF) else Color(0x0C000000)
     val ringGradient = if (dark) listOf(Color(0xFF6591BF), Color(0xFF3B61F7))
     else listOf(Color(0xFF86C1FF), Color(0xFF254FF7))
-    val measure = if (circular) Modifier.size(72.dp) else Modifier.fillMaxWidth().height(4.dp)
+    val measure = when (type) {
+        HmProgressType.Linear -> Modifier.fillMaxWidth().height(4.dp)
+        HmProgressType.Ring -> Modifier.size(72.dp)
+        HmProgressType.Eclipse -> Modifier.size(48.dp)
+        HmProgressType.Capsule -> Modifier.fillMaxWidth().height(28.dp)
+    }
+    val emphasize = if (dark) Color(0xFF317AF7) else Color(0xFF0A59F7)
+    val highlight = if (dark) 0.4f else 0.2f
     Canvas(modifier.then(measure).semantics {
         progressBarRangeInfo = ProgressBarRangeInfo(target, UnitRange)
     }) {
-        if (circular) {
+        if (type == HmProgressType.Eclipse) {
+            // PaintMoon: a disc in the track color; the value fills a crescent (< 50%) or a half disc plus a
+            // half ellipse (≥ 50%) growing from the start side.
+            val radius = size.minDimension / 2
+            drawCircle(colors.track, radius, center)
+            val ratio = fraction.coerceIn(0f, 1f)
+            val dir = if (rtl) -1f else 1f
+            val path = Path().apply {
+                arcTo(Rect(center, radius), 90f, 180f * dir, true)
+                val offset = if (ratio <= 0.5f) radius - radius * ratio / 0.5f else radius * (ratio - 0.5f) / 0.5f
+                moveTo(center.x, center.y - radius)
+                arcTo(Rect(center.x - offset, center.y - radius, center.x + offset, center.y + radius), 270f,
+                    (if (ratio <= 0.5f) -180f else 180f) * dir, false)
+            }
+            if (fraction > 0f) drawPath(path, progressColor)
+        } else if (type == HmProgressType.Capsule) {
+            // PaintCapsule: white (dark: black) at 20%, a 1vp emphasize border at the highlight alpha, and the
+            // value filled from the start edge in the same color, clipped to the capsule.
+            val radius = size.height / 2
+            val corner = CornerRadius(radius)
+            drawRoundRect(if (dark) Color.Black.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.2f), cornerRadius = corner)
+            val border = 1.dp.toPx().coerceAtMost(size.height / 2)
+            val clip = Path().apply { addRoundRect(RoundRect(0f, 0f, size.width, size.height, corner)) }
+            clipPath(clip) {
+                val w = size.width * fraction
+                drawRect(emphasize.copy(alpha = highlight), Offset(if (rtl) size.width - w else 0f, 0f), Size(w, size.height))
+            }
+            drawRoundRect(emphasize.copy(alpha = highlight), Offset(border / 2, border / 2), Size(size.width - border, size.height - border),
+                CornerRadius(radius - border / 2), style = Stroke(border))
+        } else if (circular) {
             val width = 4.dp.toPx().coerceAtMost(size.minDimension)
             val diameter = size.minDimension - width
             val topLeft = center - Offset(diameter / 2, diameter / 2)

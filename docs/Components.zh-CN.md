@@ -11,6 +11,7 @@
 - [列表](#列表)
 - [导航](#导航)
 - [反馈](#反馈)
+- [图表](#图表)
 - [浮层](#浮层)
 - [玻璃与动效](#玻璃与动效)
 
@@ -70,7 +71,17 @@ fun HmCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() ->
 fun HmBadge(text: String?, modifier: Modifier = Modifier)
 ```
 
-ArkUI `Badge`：`text` 为 null 或空时显示 6vp 圆点，否则显示 16vp 高、10vp 文字的胶囊，颜色为 `warning` 红色。
+ArkUI `Badge`：`text` 为 null 或空时显示 6vp 圆点，否则显示 16vp 高的胶囊，10vp 白色文字，底色 #E84026（深色 #D94838）。
+
+### HmBadgedBox
+
+```kotlin
+fun HmBadgedBox(count: Int, modifier: Modifier = Modifier, maxCount: Int = 99, content: @Composable () -> Unit)
+fun HmBadgedBox(value: String?, modifier: Modifier = Modifier, visible: Boolean = value != null,
+    content: @Composable () -> Unit)
+```
+
+包裹内容的 ArkUI `Badge`，位于顶部末端。数字角标的起始边位于末端边缘内 14vp，并高出顶部 2vp；超过 `maxCount` 时显示为 "99+"，为 0 时隐藏。`value` 为空字符串时在角落绘制圆点。
 
 ## 按钮与选择
 
@@ -155,10 +166,10 @@ ArkUI 高级组件 `SegmentButton`（单选）。`Tab` 样式在灰色轨道上�
 
 ```kotlin
 fun HmRating(rating: Int, starDescription: (Int) -> String, modifier: Modifier = Modifier,
-    stars: Int = 5, onRatingChange: ((Int) -> Unit)? = null)
+    stars: Int = 5, indicator: Boolean = false, onRatingChange: ((Int) -> Unit)? = null)
 ```
 
-ArkUI `Rating`，以整星为步进。`onRatingChange` 为 null 时只读。
+ArkUI `Rating`，以整星为步进，使用系统星形轮廓：28vp 星形，点亮为 #F7CE00（深色 #D1A738），未点亮为 #19000000。`indicator = true` 时为 12vp 只读迷你评分。`onRatingChange` 为 null 时只读。按下的星形会显示淡淡的 4vp 圆角高亮。
 
 ### HmCounter
 
@@ -167,7 +178,7 @@ fun HmCounter(value: Int, onValueChange: (Int) -> Unit, decreaseDescription: Str
     modifier: Modifier = Modifier, range: IntRange = 0..99)
 ```
 
-ArkUI `Counter`：数值两侧为减少与增加按钮，到达 `range` 两端时禁用。
+ArkUI `Counter`：100×32vp，1vp 边框，4vp 圆角；宽 36vp 的数值格两侧为 32vp 的 "-" 与 "+" 按钮。按下时按钮短暂变暗，到达 `range` 两端时变为 40% 不透明度。
 
 ## 输入
 
@@ -356,10 +367,35 @@ ArkUI `Stepper`：分步内容，附上一步与下一步操作。
 ### HmProgress
 
 ```kotlin
-fun HmProgress(value: Float, modifier: Modifier = Modifier, circular: Boolean = false)
+enum class HmProgressType { Linear, Ring, Eclipse, Capsule }
+
+fun HmProgress(value: Float, modifier: Modifier = Modifier, type: HmProgressType = HmProgressType.Linear)
 ```
 
-ArkUI `Progress`。线性：4vp 轨道，品牌色填充。`circular = true`：72vp 圆环，渐变由浅蓝到深蓝，圆头起点保持浅色。`value` 范围为 0–1，变化时有动画。
+ArkUI `Progress`。`Linear`：4vp 轨道，品牌色填充。`Ring`：72vp 圆环，渐变由浅蓝到深蓝，圆头起点保持浅色。`Eclipse`：轨道色圆盘，由逐渐变大的月牙形填充。`Capsule`：20% 白色胶囊，带 1vp 强调色边框，从起始端以 20%（深色 40%）强调色填充。`value` 范围为 0–1，变化时有动画。
+
+## 图表
+
+### HmGauge
+
+```kotlin
+fun HmGauge(value: Float, modifier: Modifier = Modifier, min: Float = 0f, max: Float = 100f,
+    startAngle: Float = 0f, endAngle: Float = 360f, colors: List<Color>? = null, strokeWidth: Dp = 4.dp,
+    showIndicator: Boolean = true, shadow: Boolean = true)
+```
+
+ArkUI `Gauge`，移植自引擎。`colors = null` 时整条轨道显示默认的绿 → 黄 → 红渐变，只有指针移动。单一颜色时为单色仪表：轨道为该颜色的 20%，数值弧线叠加其上。轨道为圆头并带模糊阴影，圆角三角形指针位于轨道内侧 8vp。数值变化使用响应式弹簧（0.416, 0.99）。
+
+### HmDataPanel
+
+```kotlin
+enum class HmDataPanelType { Circle, Line }
+
+fun HmDataPanel(values: List<Float>, modifier: Modifier = Modifier, max: Float = 100f,
+    type: HmDataPanelType = HmDataPanelType.Circle, colors: List<Pair<Color, Color>>? = null, shadow: Boolean = true)
+```
+
+ArkUI `DataPanel`，最多九个数值。`Circle`：24vp 圆环，各段圆头与引擎一样相互叠压，每段使用主题渐变并带紧贴的阴影。`Line`：裁剪为 4vp 圆角的条形，各段之间有 1vp 白色间隔。圆环在出现时和数值变化时，以引擎的时间缩放弹簧曲线在 1200ms 内扫入。
 
 ### HmLoadingProgress
 

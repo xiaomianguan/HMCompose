@@ -146,6 +146,24 @@ Static frame: 0.19% of pixels differ.
 - Tip bubble: the same pixel bounds as native (48vp tall for one line, 16vp horizontal padding, 20vp radius), a light material fill rather than the dark #4D4D4D of the older `bg_color` token, and a soft shadow. The arrow tip sits within 2px of native, 8vp from the target.
 - AlphabetIndexer: letters land on the same pixel rows as native (16vp pitch, 10vp letters, centered in the available height); the selected letter sits on a brand circle at 10%.
 
+## Controls (`Controls.ets` ↔ `ControlsScene.kt`)
+
+Static frame: 0.03% of pixels differ in light mode and 0.04% in dark mode.
+
+- Counter: 100×32vp as in the engine (32vp buttons, a 36vp value cell). The border reads as #33000000 on light and #C4FFFFFF on dark backgrounds. The "-" and "+" glyphs sit 1vp right of and below the button center, because the engine lays out the text inside the button's 1vp border. Pressing darkens a button by 19 levels within ≈50ms and fades out over ≈70ms; Compose matches both.
+- Rating: drawn with the system star outline (`ohos_rate_star_big_*`). HarmonyOS 7 draws the big star 2.6% larger and the mini star 9% smaller than their viewports; ink area and centroid now match exactly. A pressed star gets a 4vp-rounded highlight that peaks at about 3% (Compose −9 levels, native −8).
+- Badge: the count badge's start edge is 14vp inside the content's end and 2vp above its top; "99+" for counts over `maxCount`; the dot sits flush in the corner.
+- Progress: the Capsule fill solves exactly to emphasize at 20% (dark 40%) over the background, inside a 1vp border at the same alpha. The Eclipse disc uses the 10% track color.
+- TextArea: the same bounds and text rows as native, within 1px.
+
+## Charts (`Charts.ets` ↔ `ChartsScene.kt`)
+
+Static frame: 0.015% of pixels differ in light mode and 0.004% in dark mode.
+
+- Gauge: ported from `GaugeModifier` (sweep gradient, rounded triangle indicator, shadow with a 20px blur and a 5px offset in raw pixels). The shadow falloff matches native to within a few levels.
+- DataPanel: ported from `DataPanelModifier`. The theme asks for a 20vp shadow radius, but HarmonyOS 7 draws a tight shadow; it was fitted from the falloff outside the ring to a 5px sigma and a 5px offset.
+- Motion: the gauge's responsive spring matches native within a frame. The DataPanel sweep follows the engine's `SpringCurve(0, 1, 110, 17)` played over 1200ms, which samples the spring at fraction × estimate. Fitted on native frames, the estimate is 0.96s (ζ 0.81); the curve reaches the end at ≈510ms and holds there rather than overshooting. Compose is within 0.015 of native on every frame the emulator actually rendered; its earliest frames stall after a tap.
+
 ## Dark theme
 
 The native catalog forces dark mode with `--ps dark 1` (the application color mode); Compose renders with `--dark`. With the measured colors applied, sampled fills match exactly and whole frames differ in 0.19–0.5% of pixels at the strict 4% tolerance (app shell, segments, dialog, sheet, inputs with menu, chips).
@@ -161,5 +179,6 @@ LoadingProgress uses ArkUI's dark branch: an opaque white ring with a slight blu
 - The dialog's closing animation against a Compose recording.
 - Pickers in dark mode, and long, fast flings on the pickers.
 - The popup tip's appear animation and the indexer's drag bubble.
+- The DataPanel line's appearance, and the Counter, Rating, and Badge in RTL layouts.
 - Refresh in dark mode, and releasing just short of the refreshing threshold.
 - Lower sections of the Compare tab (paging, navigation, overlays) beyond their initial captures.

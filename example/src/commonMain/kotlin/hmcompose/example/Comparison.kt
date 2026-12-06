@@ -91,7 +91,7 @@ internal fun Comparison() {
         HmSlider(value, { value = it })
         HmProgress(value)
         Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
-            HmProgress(value, circular = true)
+            HmProgress(value, type = HmProgressType.Ring)
             HmLoadingProgress()
         }
 

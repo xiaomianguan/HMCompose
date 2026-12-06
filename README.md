@@ -55,12 +55,13 @@ HmTheme {
 
 | Area | Components |
 | --- | --- |
-| Foundation | `HmTheme`, `HmText`, `HmIcon`, `HmDivider`, `HmCard`, `HmBadge` |
+| Foundation | `HmTheme`, `HmText`, `HmIcon`, `HmDivider`, `HmCard`, `HmBadge`, `HmBadgedBox` |
 | Buttons and selection | `HmButton`, `HmIconButton`, `HmToggleButton`, `HmCheckbox`, `HmRadioButton`, `HmSwitch`, `HmChip`, `HmProgressButton`, `HmSegmentButton`, `HmRating`, `HmCounter` |
 | Input | `HmTextField` (TextInput, TextArea, Search), `HmSelect`, `HmSlider`, `HmTextPicker`, `HmTimePicker`, `HmDatePicker` |
 | Lists | `HmListGroup`, `HmListItem`, `HmSubHeader`, `HmAlphabetIndexer` |
 | Navigation | `HmTitleBar`, `HmTitleBarButton`, `HmBottomTabs`, `HmFloatingTabBar`, `HmTabBar`, `HmTabs`, `HmSwiper`, `HmStepper` |
-| Feedback | `HmProgress` (linear and ring), `HmLoadingProgress`, `HmRefresh`, `HmToastHost` |
+| Feedback | `HmProgress` (linear, ring, eclipse, capsule), `HmLoadingProgress`, `HmRefresh`, `HmToastHost` |
+| Charts | `HmGauge`, `HmDataPanel` |
 | Overlays | `HmAlertDialog`, `HmBottomSheet`, `HmDropdownMenu`, `HmPopupTip`, `HmOverlay` |
 | Glass and motion | `HmGlass`, `Modifier.hmBackdrop`, `HmOverscroll`, `HmScrollDefaults`, `HmSymbolEffects` |
 

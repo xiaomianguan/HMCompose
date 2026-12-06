@@ -11,6 +11,7 @@ All components are in the `hmcompose` package and must be used inside `HmTheme`.
 - [Lists](#lists)
 - [Navigation](#navigation)
 - [Feedback](#feedback)
+- [Charts](#charts)
 - [Overlays](#overlays)
 - [Glass and motion](#glass-and-motion)
 
@@ -70,7 +71,17 @@ A 20vp-radius card in `comp_background_list_card`.
 fun HmBadge(text: String?, modifier: Modifier = Modifier)
 ```
 
-ArkUI `Badge`: a 6vp dot when `text` is null or empty, otherwise a 16vp pill with 10vp text in `warning` red.
+ArkUI `Badge`: a 6vp dot when `text` is null or empty, otherwise a 16vp pill with 10vp white text on #E84026 (dark #D94838).
+
+### HmBadgedBox
+
+```kotlin
+fun HmBadgedBox(count: Int, modifier: Modifier = Modifier, maxCount: Int = 99, content: @Composable () -> Unit)
+fun HmBadgedBox(value: String?, modifier: Modifier = Modifier, visible: Boolean = value != null,
+    content: @Composable () -> Unit)
+```
+
+ArkUI `Badge` around content, at the top end. A count badge starts 14vp inside the end edge and sits 2vp above the top; a count over `maxCount` shows as "99+", and 0 hides it. An empty `value` draws the dot flush in the corner.
 
 ## Buttons and selection
 
@@ -155,10 +166,10 @@ ArkUI advanced `SegmentButton` (single selection). `Tab` shows a white pill on a
 
 ```kotlin
 fun HmRating(rating: Int, starDescription: (Int) -> String, modifier: Modifier = Modifier,
-    stars: Int = 5, onRatingChange: ((Int) -> Unit)? = null)
+    stars: Int = 5, indicator: Boolean = false, onRatingChange: ((Int) -> Unit)? = null)
 ```
 
-ArkUI `Rating` with whole-star steps. Read-only when `onRatingChange` is null.
+ArkUI `Rating` with whole-star steps, drawn with the system star outline: 28vp stars in #F7CE00 (dark #D1A738) over #19000000. `indicator = true` gives the 12vp read-only mini rating. Read-only when `onRatingChange` is null. A pressed star shows a faint 4vp-rounded highlight.
 
 ### HmCounter
 
@@ -167,7 +178,7 @@ fun HmCounter(value: Int, onValueChange: (Int) -> Unit, decreaseDescription: Str
     modifier: Modifier = Modifier, range: IntRange = 0..99)
 ```
 
-ArkUI `Counter`: decrease and increase buttons around the value, disabled at the ends of `range`.
+ArkUI `Counter`: 100×32vp with a 1vp border and 4vp radius; 32vp "-" and "+" buttons around a 36vp value cell. Buttons darken briefly when pressed and fade to 40% at the ends of `range`.
 
 ## Input
 
@@ -356,10 +367,35 @@ ArkUI `Stepper`: step content with back and next actions.
 ### HmProgress
 
 ```kotlin
-fun HmProgress(value: Float, modifier: Modifier = Modifier, circular: Boolean = false)
+enum class HmProgressType { Linear, Ring, Eclipse, Capsule }
+
+fun HmProgress(value: Float, modifier: Modifier = Modifier, type: HmProgressType = HmProgressType.Linear)
 ```
 
-ArkUI `Progress`. Linear: a 4vp track with a brand fill. `circular = true`: a 72vp ring with a gradient (light to dark blue) whose rounded start cap stays light. `value` is 0–1; changes animate.
+ArkUI `Progress`. `Linear`: a 4vp track with a brand fill. `Ring`: a 72vp ring with a gradient (light to dark blue) whose rounded start cap stays light. `Eclipse`: a disc in the track color filled by a growing crescent. `Capsule`: a capsule in white at 20% with a 1vp emphasize border, filled from the start in emphasize at 20% (dark 40%). `value` is 0–1; changes animate.
+
+## Charts
+
+### HmGauge
+
+```kotlin
+fun HmGauge(value: Float, modifier: Modifier = Modifier, min: Float = 0f, max: Float = 100f,
+    startAngle: Float = 0f, endAngle: Float = 360f, colors: List<Color>? = null, strokeWidth: Dp = 4.dp,
+    showIndicator: Boolean = true, shadow: Boolean = true)
+```
+
+ArkUI `Gauge`, ported from the engine. With `colors = null` the whole track carries the default green → yellow → red gradient and only the indicator moves. One color gives the monochrome gauge: the track in that color at 20% with the value arc on top. The track has round caps and a blurred shadow, and a rounded triangle indicator sits 8vp inside it. Value changes use a responsive spring (0.416, 0.99).
+
+### HmDataPanel
+
+```kotlin
+enum class HmDataPanelType { Circle, Line }
+
+fun HmDataPanel(values: List<Float>, modifier: Modifier = Modifier, max: Float = 100f,
+    type: HmDataPanelType = HmDataPanelType.Circle, colors: List<Pair<Color, Color>>? = null, shadow: Boolean = true)
+```
+
+ArkUI `DataPanel`, up to nine values. `Circle`: a 24vp ring whose round-capped segments overlap like the engine's, each with its theme gradient and a tight shadow. `Line`: a bar clipped to a 4vp radius with 1vp white gaps. The circle sweeps in over 1200ms on the engine's time-scaled spring curve when it appears and when its values change.
 
 ### HmLoadingProgress
 

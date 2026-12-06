@@ -104,7 +104,7 @@ private fun ControlsPage() {
             HmText("Progress · ${(value * 100).toInt()}%")
             HmSlider(value, { value = it })
             HmProgress(value)
-            HmProgress(value, Modifier.align(Alignment.CenterHorizontally), circular = true)
+            HmProgress(value, Modifier.align(Alignment.CenterHorizontally), type = HmProgressType.Ring)
         }
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
