@@ -102,6 +102,48 @@ object HmGlassDefaults {
 }
 
 /**
+ * Fills the area behind this node with [material] sampled from [backdrop]: the content beneath,
+ * blurred and saturated, under [HmGlassMaterial.overlay] (or the fallback color without a backdrop).
+ */
+@Composable
+internal fun Modifier.hmGlassFill(backdrop: HmBackdropState?, shape: Shape, material: HmGlassMaterial): Modifier {
+    if (backdrop == null) return this.background(material.fallback, shape)
+    val sample = rememberGraphicsLayer()
+    val cache = remember { SampleCache() }
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    return this
+        .onGloballyPositioned { origin = it.positionInRoot() }
+        .drawBehind {
+            val version = backdrop.version // redraw whenever the backdrop is re-recorded
+            val radius = material.blurRadius.toPx()
+            val pad = ceil(radius * 2).toInt()
+            val dx = backdrop.origin.x - origin.x
+            val dy = backdrop.origin.y - origin.y
+            // Re-record (and so re-blur) only when what lies beneath actually changed. While a
+            // glass surface scrolls together with its backdrop the cached sample is reused, which
+            // keeps the blur off the render thread's per-frame work.
+            val key = SampleKey(version, dx, dy, size.width, size.height, radius, material.saturation)
+            if (key != cache.key) {
+                cache.key = key
+                sample.renderEffect = if (radius > 0f) BlurEffect(radius, radius, TileMode.Clamp) else null
+                sample.colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(material.saturation) })
+                sample.topLeft = IntOffset(-pad, -pad)
+                val area = IntSize(ceil(size.width).toInt() + pad * 2, ceil(size.height).toInt() + pad * 2)
+                sample.record(area) {
+                    translate(dx + pad, dy + pad) {
+                        drawLayer(backdrop.layer)
+                    }
+                }
+            }
+            val clip = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawBehind)) }
+            clipPath(clip) {
+                drawLayer(sample)
+                drawRect(material.overlay)
+            }
+        }
+}
+
+/**
  * A glass surface. With a [backdrop] it samples and blurs the content recorded by
  * [hmBackdrop]; without one it falls back to the opaque floating color.
  */
@@ -113,48 +155,12 @@ fun HmGlass(
     material: HmGlassMaterial = HmGlassDefaults.regular(),
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val sample = rememberGraphicsLayer()
-    val cache = remember { SampleCache() }
-    var origin by remember { mutableStateOf(Offset.Zero) }
     val shadow = if (material.shadowColor.alpha > 0f) {
         Modifier.dropShadow(shape, Shadow(material.shadowRadius, material.shadowColor, offset = DpOffset(0.dp, material.shadowOffset)))
     } else {
         Modifier
     }
-    val surface = if (backdrop == null) {
-        Modifier.background(material.fallback, shape)
-    } else {
-        Modifier
-            .onGloballyPositioned { origin = it.positionInRoot() }
-            .drawBehind {
-                val version = backdrop.version // redraw whenever the backdrop is re-recorded
-                val radius = material.blurRadius.toPx()
-                val pad = ceil(radius * 2).toInt()
-                val dx = backdrop.origin.x - origin.x
-                val dy = backdrop.origin.y - origin.y
-                // Re-record (and so re-blur) only when what lies beneath actually changed. While a
-                // glass surface scrolls together with its backdrop the cached sample is reused, which
-                // keeps the blur off the render thread's per-frame work.
-                val key = SampleKey(version, dx, dy, size.width, size.height, radius, material.saturation)
-                if (key != cache.key) {
-                    cache.key = key
-                    sample.renderEffect = if (radius > 0f) BlurEffect(radius, radius, TileMode.Clamp) else null
-                    sample.colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(material.saturation) })
-                    sample.topLeft = IntOffset(-pad, -pad)
-                    val area = IntSize(ceil(size.width).toInt() + pad * 2, ceil(size.height).toInt() + pad * 2)
-                    sample.record(area) {
-                        translate(dx + pad, dy + pad) {
-                            drawLayer(backdrop.layer)
-                        }
-                    }
-                }
-                val clip = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawBehind)) }
-                clipPath(clip) {
-                    drawLayer(sample)
-                    drawRect(material.overlay)
-                }
-            }
-    }
+    val surface = Modifier.hmGlassFill(backdrop, shape, material)
     Box(
         modifier.then(shadow).then(surface).clip(shape).border(material.rimWidth, material.rim, shape),
         content = content,

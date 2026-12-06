@@ -59,7 +59,7 @@ HmTheme {
 | Buttons and selection | `HmButton`, `HmIconButton`, `HmToggleButton`, `HmCheckbox`, `HmRadioButton`, `HmSwitch`, `HmChip`, `HmProgressButton`, `HmSegmentButton`, `HmRating`, `HmCounter` |
 | Input | `HmTextField` (TextInput, TextArea, Search, password, error, counter), `HmSelect`, `HmSlider` (OutSet, InSet, steps), `HmTextPicker`, `HmTimePicker`, `HmDatePicker` |
 | Lists | `HmListGroup`, `HmListItem`, `HmSubHeader`, `HmAlphabetIndexer`, `HmSwipeActionItem`, `Modifier.hmScrollbar` |
-| Navigation | `HmTitleBar` (Full, Mini, collapsing Free), `HmNavHost` (HarmonyOS page transitions), `HmEditableTitleBar`, `HmTitleBarButton`, `HmToolBar`, `HmBottomTabs`, `HmFloatingTabBar`, `HmTabBar`, `HmTabContent`, `HmTabs`, `HmSwiper`, `HmStepper` |
+| Navigation | `HmTitleBar` (Full, Mini, collapsing Free), `HmPageScaffold` (title bar over content with HDS's progressive-blur scroll effect), `HmNavHost` (HarmonyOS page transitions), `HmEditableTitleBar`, `HmTitleBarButton`, `HmToolBar`, `HmBottomTabs`, `HmFloatingTabBar`, `HmTabBar`, `HmTabContent`, `HmTabs`, `HmSwiper`, `HmStepper` |
 | Feedback | `HmProgress` (linear, ring, eclipse, capsule), `HmLoadingProgress`, `HmRefresh`, `HmToastHost` |
 | Charts | `HmGauge`, `HmDataPanel` |
 | Text and gestures | `HmHyperlink`, `HmMarquee`, `HmPatternLock` |

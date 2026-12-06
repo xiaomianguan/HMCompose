@@ -267,6 +267,18 @@ Each motion was recorded at 60fps on the emulator and replayed with the same ges
 | Bottom tabs | content switches without animation | same | unchanged |
 | Taps after scrolling | a list counts as scrolling only while it visibly moves | The fling decay ran down to 0.1px/s, and the edge bounce and title settle to 0.01px, so a list that looked still stayed "scrolling" for over a second. Compose turns a tap on a scrolling list into "stop scrolling", so items needed two taps | The decay stops below 20px/s (⅓px per frame) and the springs within 0.5px. In a recorded fling to the bottom of Home, a tap opens About once the motion ends (≈1.5s), down from 1.8s+; `HmNavHost` accepts touches from 98% of a transition |
 
+## First-party app comparison (Settings, Gallery ↔ `HdsNav.ets`, `HdsNavScene.kt`, sample app)
+
+From here on the reference is the first-party apps on the emulator (`com.huawei.hmos.settings`, `com.huawei.hmos.photos`). Their behavior was read from their disassembled code and matched against 60fps recordings. Bare ArkUI pages are no longer the reference, because they don't follow the HarmonyOS design guidelines.
+
+| Item | First-party behavior | HMCompose |
+| --- | --- | --- |
+| Title bar scroll effect | Settings and Gallery use HdsNavigation `GRADIENT_BLUR` with the adaptive material: an opaque status strip, then a progressive blur and wash ending ≈82vp below it | `HmPageScaffold`: per-row wash within 1–3 levels of native, wide-stripe blur edge widths within ≈10%, fine-detail contrast within a few levels |
+| Top-level and sub-page titles | single-row 26fp title (Settings, Albums); 20fp beside a chevron back button (Settings > WLAN) | chevron within 1px, title within 2px |
+| Menus (Gallery overflow) | blurred glass (σ ≈ 10vp under ≈62% white); grows from the anchor corner, opaque in ≈50ms, ≈14vp sideways and ≈8vp down drift; closes in ≈120ms, fading while shrinking toward the anchor | same motion and material; previously no close animation, no blur, and a 9vp drift |
+| Dialogs (Gallery "New album") | card color at ≈91.5% over the content blurred at σ ≈ 10vp | same (fit rms ≈1 level) |
+| Page push / pop (Settings > WLAN) | same mechanism as `HmNavHost`: clipped reveal, 20% parallax, dim | old-page offsets agree within emulator-stall noise |
+
 ## Not yet verified
 
 - Swiper looping: ArkUI's `Swiper` loops by default (`loop(true)`), while `HmSwiper` stops at its first and last pages with the edge bounce. A looping option is still to be added.

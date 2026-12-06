@@ -2,4 +2,5 @@
     "pages/AppDialogs",
     "pages/Paging",
     "pages/NavPush",
-    "pages/Toggles"]}
+    "pages/Toggles",
+    "pages/HdsNav"]}

@@ -90,6 +90,9 @@ internal class HmOverlayLayer {
 
 internal val LocalHmOverlayHost = staticCompositionLocalOf<HmOverlayHost?> { null }
 
+/** The recorded app content below every overlay, for overlay materials that blur it. */
+internal val LocalHmRootBackdrop = staticCompositionLocalOf<HmBackdropState?> { null }
+
 @Composable
 internal fun HmOverlayRoot(content: @Composable () -> Unit) {
     if (LocalHmOverlayHost.current != null) {
@@ -97,9 +100,11 @@ internal fun HmOverlayRoot(content: @Composable () -> Unit) {
         return
     }
     val host = remember { HmOverlayHost() }
-    CompositionLocalProvider(LocalHmOverlayHost provides host) {
+    // The app's content is recorded once so overlays (menus) can blur what lies beneath them.
+    val backdrop = rememberHmBackdrop()
+    CompositionLocalProvider(LocalHmOverlayHost provides host, LocalHmRootBackdrop provides backdrop) {
         Box(propagateMinConstraints = true) {
-            content()
+            Box(Modifier.hmBackdrop(backdrop), propagateMinConstraints = true) { content() }
             host.layers.forEach { layer ->
                 val locals = layer.locals
                 Box(Modifier.matchParentSize()) {
@@ -276,8 +281,10 @@ internal fun DialogCard(
         modifier.padding(horizontal = 16.dp).widthIn(max = 400.dp).fillMaxWidth()
             .semantics { dialog() }
             .dropShadow(shape, Shadow(32.dp, Color(if (dark) 0x40000000 else 0x1A000000), offset = DpOffset(0.dp, 8.dp)))
+            // Measured against Gallery's dialogs: the card color at ≈91.5% over the content beneath,
+            // blurred at σ ≈ 10vp (fit rms ≈1 level).
+            .hmGlassFill(LocalHmRootBackdrop.current, shape, dialogMaterial(dark))
             .clip(shape)
-            .background(if (dark) Color(0xFF1F1F1F) else Color(0xFFF3F5F4))
             .border(1.dp, Color.White.copy(alpha = if (dark) 0.36f else 0.7f), shape)
             .clickable(remember { MutableInteractionSource() }, indication = null) {}
             .padding(horizontal = 24.dp),
@@ -357,6 +364,14 @@ internal fun DialogCard(
         }
     }
 }
+
+@Composable
+private fun dialogMaterial(dark: Boolean): HmGlassMaterial = HmGlassDefaults.regular(dark).copy(
+    blurRadius = 17.dp,
+    saturation = 1f,
+    overlay = if (dark) Color(0xE91F1F1F) else Color(0xE9F3F5F4),
+    fallback = if (dark) Color(0xFF1F1F1F) else Color(0xFFF3F5F4),
+)
 
 /**
  * Places the first baseline [distance] below the top and ends the layout [trailing] below the last

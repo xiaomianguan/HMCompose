@@ -339,7 +339,7 @@ data class HmTitleBarMenu(val icon: HmIcon, val label: String, val onClick: () -
 
 fun HmTitleBar(title: String, modifier: Modifier = Modifier, mode: HmTitleMode = HmTitleMode.Full,
     onBack: (() -> Unit)? = null, menus: List<HmTitleBarMenu> = emptyList(), backdrop: HmBackdropState? = null,
-    state: HmTitleBarState? = null, backIcon: HmIcon = HmIcon.Back)
+    state: HmTitleBarState? = null, backIcon: HmIcon = HmIcon.Chevron)
 
 fun rememberHmTitleBarState(): HmTitleBarState  // collapsedFraction、nestedScrollConnection
 ```
@@ -347,7 +347,8 @@ fun rememberHmTitleBarState(): HmTitleBarState  // collapsedFraction、nestedScr
 ArkUI `Navigation` 标题栏。
 
 - `Full` 高 112vp，30fp 粗体标题位于由 40vp 菜单按钮组成的 56vp 行下方。
-- `Mini` 为单行 56vp，标题 26fp（HarmonyOS 7 实际绘制得比 20fp 令牌更大）。
+- `Mini` 为单行 56vp，标题 26fp，与第一方应用的顶层页面（设置、图库）一致。有返回按钮时（如设置 > WLAN 这类 HdsNavDestination 页面），标题为 20fp。
+- 返回按钮为第一方应用使用的箭头（chevron）；`backIcon = HmIcon.Back` 则为原生 ArkUI Navigation 的箭头。
 - `Free` 是 ArkUI 的默认模式，也是真实 HarmonyOS 应用使用的模式。它以 `Full` 形态开始，随内容滚动收进菜单行。传入 `state`，并为滚动内容添加 `Modifier.nestedScroll(state.nestedScrollConnection)`。
   - 标题栏从 112vp 缩至 56vp，标题从 30fp 缩到 26fp 并上移，与滚动 1:1 联动。
   - 停止滚动时，半收起的标题栏会弹到较近的状态。
@@ -377,6 +378,33 @@ ArkUI 高级组件 `EditableTitleBar`，即编辑页面的标题栏。它是一�
 - 一个 40vp 的 xmark（或箭头）按钮，底为 `comp_background_tertiary` 圆形；
 - 距起始边 64vp 的 20fp 粗体标题；
 - 传入 `onSave` 时，在所有 `menus` 之后的末端显示对勾保存按钮。
+
+### HmPageScaffold
+
+```kotlin
+enum class HmScrollEffect { None, GradientBlur }
+
+fun HmPageScaffold(titleBar: @Composable () -> Unit, modifier: Modifier = Modifier,
+    scrollEffect: HmScrollEffect = HmScrollEffect.GradientBlur, background: Color = HmTheme.colors.background,
+    content: @Composable (PaddingValues) -> Unit)
+```
+
+按 HarmonyOS 第一方应用的方式布局页面（设置与图库中的 HdsNavigation）：标题栏叠加在内容之上，内容在其下方滚动。请把 `content` 收到的内边距作为滚动容器的内容内边距传入，使第一项从标题栏下方开始。
+
+`GradientBlur` 即 HDS 的 `GRADIENT_BLUR` 搭配自适应系统材质，依据测试条纹上的 HdsNavigation 与设置应用实测：
+
+- 状态栏区域变为不透明的页面颜色。
+- 其下方的内容被渐进模糊（σ 约 2.2vp，在约 75vp 内减为 0），上方叠加页面颜色的蒙层。蒙层约 86% → 约 75% 的平台 → 在约 82vp 处为 0。深色模式为黑色，约 57% → 38% → 0。
+- 即使在模糊最强处，也有约 15% 的细节透出。
+- 效果在滚动的前 8vp 内淡入。
+
+在无法模糊的 Android 11 及更早版本上，只绘制蒙层。
+
+```kotlin
+HmPageScaffold(titleBar = { HmTitleBar("设置", mode = HmTitleMode.Mini) }) { padding ->
+    LazyColumn(contentPadding = padding) { /* ... */ }
+}
+```
 
 ### HmTitleBarButton
 
@@ -595,6 +623,7 @@ ArkUI `showAlertDialog`：圆角 32vp 的卡片，距屏幕两侧 16vp，下方�
 - 点击按钮会先执行其动作，再调用 `onDismissRequest`。
 - 系统返回手势也会关闭对话框。
 - 打开时会清除焦点，下方的输入框因此收起键盘。
+- **材质**（依据图库应用的对话框实测）：卡片颜色以约 91.5% 覆盖在下方内容之上，内容以 σ 约 10vp 模糊。
 
 ### HmSelectDialog
 
@@ -638,14 +667,18 @@ ArkUI `bindSheet`：占窗口高度的 60%（`Medium`）或 90%（`Large`），�
 ```kotlin
 data class HmMenuItem(val text: String, val onClick: () -> Unit, val enabled: Boolean = true, val icon: HmIcon? = null)
 
-fun HmDropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, items: List<HmMenuItem>,
+fun BoxScope.HmDropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, items: List<HmMenuItem>,
     modifier: Modifier = Modifier, selectedIndex: Int = -1)
 ```
 
-ArkUI `Menu` / `bindMenu`。将其与锚点放在同一个 `Box` 中。
+HarmonyOS 菜单，依据图库应用的菜单实测。请在包含锚点的 `Box` 中调用。它绘制在主题的浮层中，因此可以模糊下方的内容。
+
+- **材质：**下方内容经模糊（σ 约 10vp），上方叠加约 62% 的白色，不压暗页面。
+- **打开：**以临界阻尼弹簧（从 0.1 倍开始）从锚点一角展开，约 50ms 内变为不透明；同时向远离对齐边的方向漂移约 14vp、向下约 8vp，再回到原位。
+- **关闭：**约 120ms 内淡出，同时向锚点一角收缩。
+- **关闭方式：**点击外部或系统返回手势都会关闭菜单。
 
 - 菜单出现在锚点下方 8vp 处并与起始边对齐，宽度至少 144vp，圆角 20vp，选项高 48vp。
-- 以 ArkUI 的菜单弹簧从锚点一角展开。
 - 起始对齐放不下时（例如位于末端边缘的按钮下方），改为与锚点末端对齐，并从该角展开。
 - 选项的 `icon` 以 24vp 绘制在文字前，间隔 8vp。
 

@@ -339,7 +339,7 @@ data class HmTitleBarMenu(val icon: HmIcon, val label: String, val onClick: () -
 
 fun HmTitleBar(title: String, modifier: Modifier = Modifier, mode: HmTitleMode = HmTitleMode.Full,
     onBack: (() -> Unit)? = null, menus: List<HmTitleBarMenu> = emptyList(), backdrop: HmBackdropState? = null,
-    state: HmTitleBarState? = null, backIcon: HmIcon = HmIcon.Back)
+    state: HmTitleBarState? = null, backIcon: HmIcon = HmIcon.Chevron)
 
 fun rememberHmTitleBarState(): HmTitleBarState  // collapsedFraction, nestedScrollConnection
 ```
@@ -347,7 +347,8 @@ fun rememberHmTitleBarState(): HmTitleBarState  // collapsedFraction, nestedScro
 ArkUI `Navigation` title.
 
 - `Full` is 112vp: a 30fp bold title under a 56vp row of 40vp menu buttons.
-- `Mini` is a single 56vp row with a 26fp title. HarmonyOS 7 draws it larger than the 20fp token.
+- `Mini` is a single 56vp row with a 26fp title, as on first-party top-level pages (Settings, Gallery). Beside a back button, as on HdsNavDestination pages such as Settings > WLAN, the title is 20fp.
+- The back button is a chevron, as in first-party apps. `backIcon = HmIcon.Back` gives bare ArkUI Navigation's arrow.
 - `Free` is ArkUI's default mode, the one real HarmonyOS apps use. It starts as `Full` and collapses into the menu row as the content scrolls. Pass a `state` and add `Modifier.nestedScroll(state.nestedScrollConnection)` to the scrolling content.
   - The bar shrinks from 112 to 56vp, and the title scales from 30 to 26fp while it slides up, following the scroll 1:1.
   - A partial collapse settles to the nearer state when scrolling stops.
@@ -377,6 +378,33 @@ ArkUI advanced component `EditableTitleBar`, the title bar of edit pages. It is 
 - a 40vp xmark (or chevron) button on a `comp_background_tertiary` circle;
 - a 20fp bold title 64vp from the start;
 - with `onSave`, a checkmark save button at the end, after any `menus`.
+
+### HmPageScaffold
+
+```kotlin
+enum class HmScrollEffect { None, GradientBlur }
+
+fun HmPageScaffold(titleBar: @Composable () -> Unit, modifier: Modifier = Modifier,
+    scrollEffect: HmScrollEffect = HmScrollEffect.GradientBlur, background: Color = HmTheme.colors.background,
+    content: @Composable (PaddingValues) -> Unit)
+```
+
+A page laid out like first-party HarmonyOS apps (HdsNavigation in Settings and Gallery): the title bar is layered over the content, which scrolls underneath it. Pass the padding `content` receives to the scrolling container as content padding, so the first item starts below the bar.
+
+`GradientBlur` is HDS's `GRADIENT_BLUR` with the adaptive system material, measured against an HdsNavigation over test stripes and the Settings app:
+
+- The status bar strip turns opaque page color.
+- Below it, content is progressively blurred (σ ≈ 2.2vp, easing to 0 about 75vp further down) under a page-colored wash. The wash runs ≈86% → a ≈75% plateau → 0 by ≈82vp. In dark mode it's black, ≈57% → 38% → 0.
+- About 15% of the fine detail shows through even where the blur is strongest.
+- The effect fades in over the first 8vp of scrolling.
+
+On Android 11 and earlier, which can't blur, only the wash is drawn.
+
+```kotlin
+HmPageScaffold(titleBar = { HmTitleBar("Settings", mode = HmTitleMode.Mini) }) { padding ->
+    LazyColumn(contentPadding = padding) { /* ... */ }
+}
+```
 
 ### HmTitleBarButton
 
@@ -595,6 +623,7 @@ ArkUI `showAlertDialog`: a 32vp-radius card 16vp from the screen edges over a #3
 - Tapping a button calls its action and then `onDismissRequest`.
 - The system back gesture also dismisses it.
 - Opening it clears focus, so a text field underneath hides the keyboard.
+- **Material,** measured against Gallery's dialogs: the card color at about 91.5% over the content beneath, blurred at σ ≈ 10vp.
 
 ### HmSelectDialog
 
@@ -638,14 +667,18 @@ ArkUI `bindSheet`: 60% (`Medium`) or 90% (`Large`) of the window, 32vp top corne
 ```kotlin
 data class HmMenuItem(val text: String, val onClick: () -> Unit, val enabled: Boolean = true, val icon: HmIcon? = null)
 
-fun HmDropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, items: List<HmMenuItem>,
+fun BoxScope.HmDropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, items: List<HmMenuItem>,
     modifier: Modifier = Modifier, selectedIndex: Int = -1)
 ```
 
-ArkUI `Menu` / `bindMenu`. Place it in a `Box` with its anchor.
+A HarmonyOS menu, measured against the Gallery app's menus. Call it inside the `Box` that holds its anchor. It renders in the theme's overlay layer, so it can blur the content beneath it.
+
+- **Material:** the content beneath, blurred (σ ≈ 10vp), under about 62% white. There's no mask over the page.
+- **Opening:** it grows from the anchor corner on a critically damped spring (from 0.1×) and is opaque within about 50ms. Meanwhile it drifts about 14vp away from its aligned edge and about 8vp down, then back.
+- **Closing:** it fades out over about 120ms while shrinking toward the anchor corner.
+- **Dismissing:** a tap outside closes it, and the system back gesture does too.
 
 - It opens 8vp below the anchor, start-aligned, at least 144vp wide, with a 20vp radius and 48vp items.
-- It grows from the anchor corner on ArkUI's menu spring.
 - When it doesn't fit start-aligned (for example, under a button at the end edge), it aligns to the anchor's end and grows from that corner instead.
 - An item `icon` is drawn at 24vp, 8vp before the text.
 

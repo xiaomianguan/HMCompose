@@ -48,8 +48,8 @@ hdc -t 127.0.0.1:15555 shell aa start -b org.hmcompose.arkuicatalog -a EntryAbil
 
 | 参数 | 取值 |
 | --- | --- |
-| `page` | `Index`、`AppShell`、`Spinner`、`Segments`、`Overlays`、`Inputs`、`Chips`、`Pickers`、`LongList`、`RefreshList`、`Popups`、`Controls`、`Charts`、`Misc`、`NavFree`、`Forms`、`AppDialogs`、`Paging`、`NavPush`、`Toggles` |
-| `variant` | Overlays：`dialog`、`toast`、`sheet`、`button`、`sheetbutton`。Inputs：`menu`、`tapmenu`。AppShell：`mini`（Mini 标题）。AppDialogs：`select`、`confirm`、`loading`、`edit`、`msgonly`。Paging：`noloop` |
+| `page` | `Index`、`AppShell`、`Spinner`、`Segments`、`Overlays`、`Inputs`、`Chips`、`Pickers`、`LongList`、`RefreshList`、`Popups`、`Controls`、`Charts`、`Misc`、`NavFree`、`Forms`、`AppDialogs`、`Paging`、`NavPush`、`Toggles`、`HdsNav` |
+| `variant` | Overlays：`dialog`、`toast`、`sheet`、`button`、`sheetbutton`。Inputs：`menu`、`tapmenu`。AppShell：`mini`（Mini 标题）。AppDialogs：`select`、`confirm`、`loading`、`edit`、`msgonly`。Paging：`noloop`。HdsNav：`settings`（设置应用的配置）、`wide`（60px 条纹）、`gradual`、`common`、`gradient`、`none` |
 | `tabs` | AppShell 的标签数量，`2`–`5` |
 | `long` | `1` 表示使用较长的对话框消息 |
 | `scroll` | Index：初始滚动偏移（vp） |
@@ -70,7 +70,7 @@ hdc -t 127.0.0.1:15555 shell aa start -b org.hmcompose.arkuicatalog -a EntryAbil
 ./gradlew :example:run --args="--record longlist dir drags:540,1700,540,1200,0,100;540,1200,540,1700,250,100"
 ```
 
-场景：`compare`、`shell`（或 `shell2`–`shell5`）、`spinner`、`segments`、`overlay-dialog`、`overlay-toast`、`overlay-sheet`、`overlay-button`、`inputs`、`inputs-menu`、`inputs-tapmenu`、`longlist`、`chips`、`pickers`、`refresh`、`popups`、`controls`、`controls-rtl`、`charts`、`misc`、`shellmini`、`navfree`、`navfree-search`、`forms`、`appdialogs-select`、`appdialogs-confirm`、`appdialogs-loading`、`appdialogs-edit`、`appdialogs-msgonly`、`paging`、`navpush`、`navpush-pop`（从已压入的页面开始）、`toggles`、`sample[:TAB][:ROUTE]`（示例应用，如 `sample:0:Inbox`），以及 `compare@N`（对照页滚动 N vp）。
+场景：`compare`、`shell`（或 `shell2`–`shell5`）、`spinner`、`segments`、`overlay-dialog`、`overlay-toast`、`overlay-sheet`、`overlay-button`、`inputs`、`inputs-menu`、`inputs-tapmenu`、`longlist`、`chips`、`pickers`、`refresh`、`popups`、`controls`、`controls-rtl`、`charts`、`misc`、`shellmini`、`navfree`、`navfree-search`、`forms`、`appdialogs-select`、`appdialogs-confirm`、`appdialogs-loading`、`appdialogs-edit`、`appdialogs-msgonly`、`paging`、`navpush`、`navpush-pop`（从已压入的页面开始）、`toggles`、`hdsnav`、`hdsnav-wide`、`sample[:TAB][:ROUTE]`（示例应用，如 `sample:0:Inbox`），以及 `compare@N`（对照页滚动 N vp）。
 
 `--record` 可在手势之后附加裁剪区域 `WxH+X+Y`。点击在 0ms 按下、230ms 抬起。`drag:x1,y1,x2,y2,ms` 线性移动后抬起；`drags:` 接受多段 `x1,y1,x2,y2,startMs,durationMs`，以 `;` 分隔。输入类型为触摸，因此可滚动组件的响应与手机一致。每次运行输出 `frame-NNN.png` 与 `times.txt`。
 

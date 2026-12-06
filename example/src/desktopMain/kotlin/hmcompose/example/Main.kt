@@ -111,6 +111,8 @@ private fun Scene(name: String) {
         name == "navfree" -> NavFreeScene()
         name == "forms" -> FormsScene()
         name == "paging" -> PagingScene()
+        name == "hdsnav" -> HdsNavScene()
+        name == "hdsnav-wide" -> HdsNavScene(wide = true)
         name == "toggles" -> TogglesScene()
         name == "navpush" -> NavPushScene()
         name == "navpush-pop" -> NavPushScene(pushed = true)

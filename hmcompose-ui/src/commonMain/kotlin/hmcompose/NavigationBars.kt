@@ -142,8 +142,11 @@ fun HmTitleBar(
     menus: List<HmTitleBarMenu> = emptyList(),
     backdrop: HmBackdropState? = null,
     state: HmTitleBarState? = null,
-    /** Icon of the [onBack] button; [HmEditableTitleBar] uses [HmIcon.Close]. */
-    backIcon: HmIcon = HmIcon.Back,
+    /**
+     * Icon of the [onBack] button. First-party HarmonyOS apps (HdsNavDestination) use a chevron, drawn
+     * like EditableTitleBar's; [HmIcon.Back] gives bare ArkUI Navigation's arrow.
+     */
+    backIcon: HmIcon = HmIcon.Chevron,
 ) {
     val colors = HmTheme.colors
     val density = LocalDensity.current
@@ -166,7 +169,14 @@ fun HmTitleBar(
             Modifier.fillMaxWidth().height(rowHeight).padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (onBack != null) HmTitleBarButton(backIcon, if (backIcon == HmIcon.Close) "Cancel" else "Back", onBack, backdrop = backdrop)
+            if (onBack != null) {
+                val description = if (backIcon == HmIcon.Close) "Cancel" else "Back"
+                when (backIcon) {
+                    // Measured in Settings: a 16.7vp-tall chevron, the same glyph as EditableTitleBar's.
+                    HmIcon.Chevron -> TitleBarButton(backIcon, description, onBack, Modifier, true, backdrop, iconSize = 30.75.dp, mirrored = true, shift = (-1.33).dp)
+                    else -> HmTitleBarButton(backIcon, description, onBack, backdrop = backdrop)
+                }
+            }
             Spacer(Modifier.weight(1f))
             shown.forEachIndexed { index, menu ->
                 if (index > 0) Spacer(Modifier.width(8.dp))
@@ -181,8 +191,10 @@ fun HmTitleBar(
                 }
             }
         }
-        // The title: 30fp scaled to 26fp (scale 0.867) as it moves from the second row into the first.
-        val scale = lerp(1f, 26f / 30f, fraction)
+        // The title: 30fp scaled into the first row, to 26fp on a top-level page (Settings) and to 20fp
+        // beside a back button (HdsNavDestination pages such as Settings > WLAN; measured).
+        val miniSize = if (onBack != null) 20f else 26f
+        val scale = lerp(1f, miniSize / 30f, fraction)
         val endReserve = menusWidth * fraction + 16.dp
         Box(
             Modifier.offset(x = titleStart, y = rowHeight * (1f - fraction)).height(rowHeight)
@@ -207,6 +219,19 @@ fun HmTitleBarButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     backdrop: HmBackdropState? = null,
+) = TitleBarButton(icon, description, onClick, modifier, enabled, backdrop)
+
+@Composable
+private fun TitleBarButton(
+    icon: HmIcon,
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    enabled: Boolean,
+    backdrop: HmBackdropState?,
+    iconSize: Dp = 24.dp,
+    mirrored: Boolean = false,
+    shift: Dp = 0.dp,
 ) {
     val colors = HmTheme.colors
     val dark = HmTheme.dark
@@ -223,7 +248,12 @@ fun HmTitleBarButton(
             Modifier.matchParentSize().clickable(enabled = enabled, role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            HmIcon(icon, description, tint = colors.text.copy(alpha = if (enabled) colors.text.alpha else 0.4f))
+            HmIcon(
+                icon, description,
+                Modifier.offset(x = shift).graphicsLayer { if (mirrored) scaleX = -1f },
+                size = iconSize,
+                tint = colors.text.copy(alpha = if (enabled) colors.text.alpha else 0.4f),
+            )
         }
     }
 }

@@ -32,6 +32,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
@@ -44,82 +55,125 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
-import kotlin.math.sqrt
 import kotlinx.coroutines.launch
 
 @Immutable
 data class HmMenuItem(val text: String, val onClick: () -> Unit, val enabled: Boolean = true, val icon: HmIcon? = null)
 
 /**
- * ArkUI `Menu` / `bindMenu`. Measured on HarmonyOS 7: the menu opens 8vp below its anchor
- * (`menu_target_security_space`), start-aligned; at least 144vp wide (two phone grid columns);
- * 20vp corner radius; near-white fill (white at `menu_bg_color_alpha` 0.85 over a blurred backdrop
- * reads #FCFDFF on a light page) with a soft shadow; 4vp vertical padding; 48vp items
- * (`option_min_height`) with 16vp text insets and 1px `comp_divider` lines inset 16vp.
+ * A HarmonyOS menu (ArkUI `Menu` / `bindMenu`, as in first-party apps). Place it in a `Box` with its
+ * anchor. Measured against the Gallery app on HarmonyOS 7:
+ *
+ * - It opens 8vp below the anchor (`menu_target_security_space`), start-aligned, or aligned to the
+ *   anchor's end when it would not fit (title-bar overflow menus); at least 144vp wide; 20vp corners;
+ *   48vp items with 16vp text insets and 1px dividers.
+ * - Material: the content beneath, blurred (σ ≈ 10vp), under white at ≈62% (fit rms 6 levels), with a
+ *   soft shadow; no mask over the page.
+ * - Opening: it grows from the anchor corner on a critically damped spring (stiffness ≈1240, from
+ *   0.1×), opaque within ≈50ms, while drifting ≈14vp away from its aligned edge and ≈8vp down and
+ *   back (≈150ms peak, rest by ≈500ms).
+ * - Closing: it fades out linearly over ≈120ms while shrinking toward the anchor corner to ≈0.68×.
  */
 @Composable
-fun HmDropdownMenu(
+fun BoxScope.HmDropdownMenu(
     expanded: Boolean,
     onDismissRequest: () -> Unit,
     items: List<HmMenuItem>,
     modifier: Modifier = Modifier,
     selectedIndex: Int = -1,
 ) {
-    if (!expanded) return
-    val density = LocalDensity.current
-    val gap = with(density) { 8.dp.roundToPx() }
-    val shadowRoom = with(density) { 24.dp.roundToPx() }
-    val endAligned = remember { mutableStateOf(false) }
-    val position = remember(gap, shadowRoom) { MenuPosition(gap, shadowRoom) { endAligned.value = it } }
-    Popup(popupPositionProvider = position, onDismissRequest = onDismissRequest, properties = PopupProperties(focusable = true)) {
-        val scale = remember { Animatable(0f) }
+    var anchor by remember { mutableStateOf(Rect.Zero) }
+    // Sits in the anchor's Box and tracks its bounds.
+    Box(Modifier.matchParentSize().onGloballyPositioned { anchor = it.boundsInRoot() })
+    HmBackHandler(enabled = expanded, onBack = onDismissRequest)
+    var present by remember { mutableStateOf(expanded) }
+    LaunchedEffect(expanded) { if (expanded) present = true }
+    if (!present) return
+    val backdrop = LocalHmRootBackdrop.current
+    HmOverlay {
+        val scale = remember { Animatable(0.1f) }
         val alpha = remember { Animatable(0f) }
         val elapsed = remember { Animatable(0f) }
-        // A menu that would leave the window aligns its end with the anchor's end (title-bar overflow menus).
-        val rtl = (LocalLayoutDirection.current == LayoutDirection.Rtl) != endAligned.value
-        LaunchedEffect(Unit) {
-            launch { elapsed.animateTo(MenuDrift.last().t + 33f, tween(MenuDrift.last().t.toInt() + 33, easing = LinearEasing)) }
-            // Measured on HarmonyOS 7 (60fps): the menu grows from its anchor corner, overshooting ≈2%
-            // around 200ms and settling by ≈360ms; interpolatingSpring(0, 1, 528, 35) from scale 0
-            // fits at 1.5% rms. It is opaque from its first visible frame. See [MenuDrift] for the offset.
-            launch { alpha.animateTo(1f, tween(60, easing = LinearEasing)) }
-            scale.animateTo(1f, spring(dampingRatio = 35f / (2f * sqrt(528f)), stiffness = 528f))
+        LaunchedEffect(expanded) {
+            if (expanded) {
+                launch { elapsed.animateTo(MenuDrift.last().t, tween(MenuDrift.last().t.toInt(), easing = LinearEasing)) }
+                launch { alpha.animateTo(1f, tween(50, easing = LinearEasing)) }
+                scale.animateTo(1f, spring(dampingRatio = 1f, stiffness = 1240f))
+            } else {
+                launch { scale.animateTo(0.68f, tween(140, easing = LinearEasing)) }
+                alpha.animateTo(0f, tween(120, easing = LinearEasing))
+                present = false
+            }
         }
-        MenuSurface(
-            modifier.graphicsLayer {
-                this.alpha = alpha.value
-                scaleX = scale.value
-                scaleY = scale.value
-                transformOrigin = TransformOrigin(if (rtl) 1f else 0f, 0f)
-                // The drift starts two frames after the scale on HarmonyOS 7.
-                val (dx, dy) = menuDrift(elapsed.value - 33f)
-                translationX = (if (rtl) -dx else dx).dp.toPx()
-                translationY = dy.dp.toPx()
-            },
-            items, selectedIndex, onDismissRequest,
-        )
+        val density = LocalDensity.current
+        var origin by remember { mutableStateOf(Offset.Zero) }
+        Box(
+            Modifier.fillMaxSize()
+                .onGloballyPositioned { origin = it.positionInRoot() }
+                // A tap outside closes the menu without reaching what is underneath.
+                .then(
+                    if (expanded) Modifier.pointerInput(Unit) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false).consume()
+                            onDismissRequest()
+                        }
+                    } else Modifier,
+                ),
+        ) {
+            val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
+            var endAligned by remember { mutableStateOf(false) }
+            val gap = with(density) { 8.dp.roundToPx() }
+            Layout(
+                content = {
+                    MenuSurface(
+                        modifier.graphicsLayer {
+                            this.alpha = alpha.value
+                            scaleX = scale.value
+                            scaleY = scale.value
+                            val fromEnd = endAligned == ltr
+                            transformOrigin = TransformOrigin(if (fromEnd) 1f else 0f, 0f)
+                            val (dx, dy) = menuDrift(elapsed.value)
+                            // The drift moves away from the aligned edge.
+                            translationX = (if (fromEnd) -dx else dx).dp.toPx()
+                            translationY = dy.dp.toPx()
+                        },
+                        items, selectedIndex, onDismissRequest, backdrop,
+                    )
+                },
+            ) { measurables, constraints ->
+                val p = measurables.first().measure(constraints.copy(minWidth = 0, minHeight = 0))
+                val a = anchor.translate(-origin)
+                val fitsFromStart = if (ltr) a.left + p.width <= constraints.maxWidth else a.right - p.width >= 0
+                endAligned = !fitsFromStart
+                val x = when {
+                    ltr && fitsFromStart -> a.left
+                    ltr -> a.right - p.width
+                    fitsFromStart -> a.right - p.width
+                    else -> a.left
+                }.toInt().coerceIn(0, (constraints.maxWidth - p.width).coerceAtLeast(0))
+                val below = a.bottom.toInt() + gap
+                val y = if (below + p.height <= constraints.maxHeight) below
+                else (a.top.toInt() - gap - p.height).coerceAtLeast(0)
+                layout(constraints.maxWidth, constraints.maxHeight) { p.place(x, y) }
+            }
+        }
     }
 }
 
 /**
- * While opening, HarmonyOS 7 also translates the menu: ≈9vp toward the end (peak near 150ms) and ≈8vp down
- * (peak near 60ms), both back to rest by ≈500ms, separately from the scale spring. No engine curve was
- * found that produces it, so these keyframes are the measured offsets (60fps, stall frames dropped).
+ * The opening drift, measured (60fps, stall frames dropped): away from the aligned edge, peaking near
+ * 150ms; down, peaking near 60ms; both back to rest by ≈500ms. The Gallery menu drifts ≈14vp sideways.
  */
 private class DriftKey(val t: Float, val dx: Float, val dy: Float)
 
 private val MenuDrift = listOf(
-    DriftKey(0f, 0f, 0f), DriftKey(17f, 3f, 5.3f), DriftKey(50f, 4.3f, 8.3f), DriftKey(83f, 6.3f, 8.3f),
-    DriftKey(117f, 8.3f, 7.5f), DriftKey(150f, 9.3f, 6.2f), DriftKey(184f, 9.3f, 6.2f), DriftKey(217f, 8.3f, 5f),
-    DriftKey(250f, 6.3f, 3f), DriftKey(300f, 4.3f, 1.5f), DriftKey(350f, 3f, 1.3f), DriftKey(400f, 2f, 1f),
-    DriftKey(450f, 1f, 1f), DriftKey(500f, 0f, 0f),
+    DriftKey(0f, 0f, 0f), DriftKey(17f, 4.5f, 5.3f), DriftKey(50f, 6.5f, 8.3f), DriftKey(83f, 9.5f, 8.3f),
+    DriftKey(117f, 12.5f, 7.5f), DriftKey(150f, 14f, 6.2f), DriftKey(184f, 14f, 6.2f), DriftKey(217f, 12.5f, 5f),
+    DriftKey(250f, 9.5f, 3f), DriftKey(300f, 6.5f, 1.5f), DriftKey(350f, 4.5f, 1.3f), DriftKey(400f, 3f, 1f),
+    DriftKey(450f, 1.5f, 1f), DriftKey(500f, 0f, 0f),
 )
 
 private fun menuDrift(t: Float): Pair<Float, Float> {
@@ -130,22 +184,35 @@ private fun menuDrift(t: Float): Pair<Float, Float> {
     return (a.dx + (b.dx - a.dx) * f) to (a.dy + (b.dy - a.dy) * f)
 }
 
+/** The measured menu material: content blurred at σ ≈ 10vp under white at ≈62% (dark: black at ≈60%). */
 @Composable
-private fun MenuSurface(modifier: Modifier, items: List<HmMenuItem>, selectedIndex: Int, onDismissRequest: () -> Unit) {
-    val colors = HmTheme.colors
+private fun menuMaterial(): HmGlassMaterial {
     val dark = HmTheme.dark
+    return HmGlassDefaults.regular(dark).copy(
+        blurRadius = 17.dp,
+        overlay = if (dark) Color(0x99121212) else Color(0x9EFFFFFF),
+        fallback = if (dark) Color(0xFF121212) else Color(0xFFFCFDFF),
+        saturation = 1f,
+        rimWidth = if (dark) 0.67.dp else 0.dp,
+        rim = androidx.compose.ui.graphics.SolidColor(if (dark) Color(0x33FFFFFF) else Color.Transparent),
+        shadowRadius = 24.dp,
+        shadowOffset = 6.dp,
+        shadowColor = if (dark) Color(0x40000000) else Color(0x1F000000),
+    )
+}
+
+@Composable
+private fun MenuSurface(
+    modifier: Modifier,
+    items: List<HmMenuItem>,
+    selectedIndex: Int,
+    onDismissRequest: () -> Unit,
+    backdrop: HmBackdropState?,
+) {
+    val colors = HmTheme.colors
     val shape = RoundedCornerShape(20.dp)
-    // The shadow needs room inside the popup window.
-    Box(Modifier.padding(start = 0.dp, end = 24.dp, bottom = 32.dp)) {
-        Column(
-            modifier.width(IntrinsicSize.Max).widthIn(min = 144.dp, max = 280.dp).heightIn(max = 400.dp)
-                .dropShadow(shape, Shadow(24.dp, Color(if (dark) 0x40000000 else 0x1F000000), offset = DpOffset(0.dp, 6.dp)))
-                .clip(shape)
-                .background(if (dark) Color(0xFF121212) else Color(0xFFFCFDFF))
-                .then(if (dark) Modifier.border(0.67.dp, Color(0x33FFFFFF), shape) else Modifier)
-                .verticalScroll(rememberScrollState())
-                .padding(vertical = 4.dp),
-        ) {
+    HmGlass(backdrop, modifier.width(IntrinsicSize.Max).widthIn(min = 144.dp, max = 280.dp).heightIn(max = 400.dp), shape, menuMaterial()) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 4.dp)) {
             items.forEachIndexed { index, item ->
                 if (index > 0) {
                     Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(with(LocalDensity.current) { 1f.toDp() }).background(colors.divider))
@@ -181,35 +248,6 @@ private fun MenuSurface(modifier: Modifier, items: List<HmMenuItem>, selectedInd
                 }
             }
         }
-    }
-}
-
-private class MenuPosition(
-    private val gap: Int,
-    private val shadowRoom: Int,
-    private val onEndAligned: (Boolean) -> Unit,
-) : PopupPositionProvider {
-    override fun calculatePosition(
-        anchorBounds: IntRect,
-        windowSize: IntSize,
-        layoutDirection: LayoutDirection,
-        popupContentSize: IntSize,
-    ): IntOffset {
-        // The popup content carries [shadowRoom] past the menu's end for its shadow.
-        val menuWidth = popupContentSize.width - shadowRoom
-        val ltr = layoutDirection == LayoutDirection.Ltr
-        val fitsFromStart = if (ltr) anchorBounds.left + menuWidth <= windowSize.width else anchorBounds.right - menuWidth >= 0
-        onEndAligned(!fitsFromStart)
-        val x = when {
-            ltr && fitsFromStart -> anchorBounds.left
-            ltr -> anchorBounds.right - menuWidth
-            fitsFromStart -> anchorBounds.right - popupContentSize.width
-            else -> anchorBounds.left - shadowRoom
-        }
-        val below = anchorBounds.bottom + gap
-        val y = if (below + popupContentSize.height <= windowSize.height) below
-        else (anchorBounds.top - gap - popupContentSize.height).coerceAtLeast(0)
-        return IntOffset(x.coerceIn(0, (windowSize.width - menuWidth).coerceAtLeast(0)), y)
     }
 }
 

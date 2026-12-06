@@ -29,11 +29,15 @@ import hmcompose.HmScrollDefaults
 import hmcompose.HmSubHeader
 import hmcompose.HmTheme
 import hmcompose.HmTitleBar
+import hmcompose.HmPageScaffold
 import hmcompose.HmTitleBarMenu
 import hmcompose.HmTitleMode
 import hmcompose.rememberHmTitleBarState
 
-/** A tab page: a Full title bar over a scrolling column, padded for the floating tab bar. */
+/**
+ * A tab page as in first-party HarmonyOS apps (Settings, Gallery): a single-row 26fp title layered over
+ * the list, which scrolls underneath with HDS's progressive-blur scroll effect.
+ */
 @Composable
 internal fun TabPage(
     title: String,
@@ -41,49 +45,36 @@ internal fun TabPage(
     menus: List<HmTitleBarMenu> = emptyList(),
     content: LazyListScope.() -> Unit,
 ) {
-    // Tab pages use ArkUI's default Free title: large, collapsing into the top row as the list scrolls.
-    val state = rememberHmTitleBarState()
-    PageColumn {
-        HmTitleBar(title, mode = HmTitleMode.Free, menus = menus, state = state)
-        PageList(PaddingValues(start = 16.dp, end = 16.dp, bottom = padding.calculateBottomPadding() + 24.dp), content,
-            Modifier.nestedScroll(state.nestedScrollConnection))
+    HmPageScaffold(titleBar = { HmTitleBar(title, mode = HmTitleMode.Mini, menus = menus) }) { top ->
+        PageList(PaddingValues(start = 16.dp, end = 16.dp, top = top.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp), content)
     }
 }
 
-/** A pushed page: a Mini title bar with a back button. */
+/** A pushed page: a 20fp title beside the back chevron, over the list, as in HdsNavDestination pages. */
 @Composable
 internal fun SubPage(title: String, content: LazyListScope.() -> Unit) {
     val navigator = LocalNavigator.current
-    PageColumn {
-        HmTitleBar(title, mode = HmTitleMode.Mini, onBack = navigator::pop)
+    HmPageScaffold(titleBar = { HmTitleBar(title, mode = HmTitleMode.Mini, onBack = navigator::pop) }) { top ->
         // Edge to edge: the list runs under the system navigation bar and pads its end above it.
         val navBar = with(LocalDensity.current) { WindowInsets.safeDrawing.getBottom(this).toDp() }
-        PageList(PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp + navBar), content)
-    }
-}
-
-@Composable
-private fun PageColumn(content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize().background(HmTheme.colors.background), contentAlignment = Alignment.TopCenter) {
-        Column(
-            Modifier.widthIn(max = 720.dp).fillMaxWidth().fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
-        ) { content() }
+        PageList(PaddingValues(start = 16.dp, end = 16.dp, top = top.calculateTopPadding(), bottom = 24.dp + navBar), content)
     }
 }
 
 @Composable
 private fun PageList(padding: PaddingValues, content: LazyListScope.() -> Unit, modifier: Modifier = Modifier) {
     val state = rememberLazyListState()
-    LazyColumn(
-        // Content is clipped at the title bar, as with ArkUI Navigation; ArkUI lists show a scroll bar by default.
-        modifier.fillMaxSize().graphicsLayer { clip = true }.hmScrollbar(state),
-        state = state,
-        flingBehavior = HmScrollDefaults.flingBehavior(),
-        contentPadding = padding,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        content = content,
-    )
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        LazyColumn(
+            // ArkUI lists show a scroll bar by default.
+            modifier.widthIn(max = 720.dp).fillMaxSize().hmScrollbar(state),
+            state = state,
+            flingBehavior = HmScrollDefaults.flingBehavior(),
+            contentPadding = padding,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            content = content,
+        )
+    }
 }
 
 /** A titled group of items, like the sections of the miuix sample. */
