@@ -111,7 +111,7 @@ class HmTitleBarState {
             if (collapsedPx > 0f && collapsedPx < rangePx) {
                 val target = if (collapsedPx > rangePx / 2) rangePx else 0f
                 settle.snapTo(collapsedPx)
-                settle.animateTo(target, spring(dampingRatio = 1f, stiffness = 600f)) { collapsedPx = value }
+                settle.animateTo(target, spring(dampingRatio = 1f, stiffness = 600f, visibilityThreshold = 0.5f)) { collapsedPx = value }
             }
             return Velocity.Zero
         }

@@ -108,8 +108,18 @@ fun <T : Any> HmNavHost(
                                 if (isUnder) drawRect(Color.Black.copy(alpha = 0.1f * reveal()))
                             }
                         }
-                        // Touches wait for the transition to finish, as on HarmonyOS.
-                        .then(if (current != null) Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } } } else Modifier),
+                        // Touches wait while the pages are visibly moving. The spring's invisible tail (98–100%)
+                        // doesn't block them, so a quick tap on the new page isn't lost.
+                        .then(
+                            if (current != null) Modifier.pointerInput(Unit) {
+                                awaitPointerEventScope {
+                                    while (true) {
+                                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                                        if (progress.value < 0.98f) event.changes.forEach { it.consume() }
+                                    }
+                                }
+                            } else Modifier,
+                        ),
                 ) {
                     holder.SaveableStateProvider(entry) { content(entry) }
                 }

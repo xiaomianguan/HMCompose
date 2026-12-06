@@ -137,7 +137,9 @@ private class HmSpringOverscrollEffect : OverscrollEffect {
             val job = launch {
                 animating = true
                 try {
-                    val spec = spring<Float>(HmOverscroll.SpringDampingRatio, HmOverscroll.SpringStiffness)
+                    // Ends within half a pixel: the default 0.01px tail kept the list "scrolling" for up to a
+                    // second after it looked still, and Compose swallows a tap on a scrolling list.
+                    val spec = spring(HmOverscroll.SpringDampingRatio, HmOverscroll.SpringStiffness, visibilityThreshold = 0.5f)
                     if (offsetX != 0f || velocityX != 0f) {
                         animate(offsetX, 0f, velocityX, spec) { value, _ -> offsetX = value }
                     }
@@ -189,7 +191,11 @@ private class HmSpringOverscrollEffect : OverscrollEffect {
  */
 object HmScrollDefaults {
     @Composable
-    fun flingBehavior(): FlingBehavior = remember { HmFlingBehavior(exponentialDecay(frictionMultiplier = 1f)) }
+    fun flingBehavior(): FlingBehavior = remember {
+        // Stop below 20px/s (≈⅓px per frame). The default 0.1px/s let the invisible tail run ≈1.3s longer,
+        // and Compose treats a tap during a fling as "stop scrolling", so items needed a second tap.
+        HmFlingBehavior(exponentialDecay(frictionMultiplier = 1f, absVelocityThreshold = 20f))
+    }
 }
 
 private class HmFlingBehavior(private val decay: DecayAnimationSpec<Float>) : FlingBehavior {

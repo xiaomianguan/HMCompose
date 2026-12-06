@@ -265,6 +265,7 @@ Each motion was recorded at 60fps on the emulator and replayed with the same ges
 | Switch | the thumb fades out in place (0–160ms), the track crossfades (≈150–310ms), the thumb fades in at the other end (≈250–450ms); no press effect | thumb slid over 200ms; rectangular press tint | same phases, each within about a frame |
 | Checkbox, Radio | 12.67vp circular press halo; the checkbox fills within ≈70ms of release; the radio fills ≈100ms after release over ≈200ms while the deselected one clears at once | rectangular press tint; 100ms fades for both | measured halo and timings |
 | Bottom tabs | content switches without animation | same | unchanged |
+| Taps after scrolling | a list counts as scrolling only while it visibly moves | The fling decay ran down to 0.1px/s, and the edge bounce and title settle to 0.01px, so a list that looked still stayed "scrolling" for over a second. Compose turns a tap on a scrolling list into "stop scrolling", so items needed two taps | The decay stops below 20px/s (⅓px per frame) and the springs within 0.5px. In a recorded fling to the bottom of Home, a tap opens About once the motion ends (≈1.5s), down from 1.8s+; `HmNavHost` accepts touches from 98% of a transition |
 
 ## Not yet verified
 
