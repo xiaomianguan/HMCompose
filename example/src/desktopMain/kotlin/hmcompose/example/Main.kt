@@ -58,7 +58,7 @@ fun main(args: Array<String>) {
             { ms -> if (ms > 230) null else Offset(points[0], points[1]) }
         }
         val frames = args.indexOf("--frames").takeIf { it >= 0 }?.let { args[it + 1].toInt() } ?: 120
-        recordGesture(args[record + 1], File(args[record + 2]), path, args.getOrNull(record + 4)?.takeUnless { it.startsWith("--") }, frames)
+        recordGesture(args[record + 1], File(args[record + 2]), path, args.getOrNull(record + 4)?.takeUnless { it.startsWith("--") }, frames, dark = "--dark" in args)
         exitProcess(0)
     }
     val render = args.indexOf("--render")
@@ -151,7 +151,7 @@ private fun renderScene(name: String, out: File, dark: Boolean) {
 }
 
 @OptIn(androidx.compose.ui.InternalComposeUiApi::class)
-private fun recordGesture(name: String, dir: File, path: (Long) -> Offset?, crop: String?, frames: Int) {
+private fun recordGesture(name: String, dir: File, path: (Long) -> Offset?, crop: String?, frames: Int, dark: Boolean = false) {
     dir.mkdirs()
     val rect = crop?.let {
         val (w, rest) = it.split("x"); val (h, cx, cy) = rest.split("+")
@@ -159,8 +159,8 @@ private fun recordGesture(name: String, dir: File, path: (Long) -> Offset?, crop
     }
     ImageComposeScene(width = 1080, height = 2340, density = Density(3f)).use { scene ->
         scene.setContent {
-            HmTheme(dark = false) {
-                Box(Modifier.fillMaxSize().background(Color.White).padding(top = 39.dp, bottom = 28.dp)) { Scene(name) }
+            HmTheme(dark = dark) {
+                Box(Modifier.fillMaxSize().background(if (dark) Color.Black else Color.White).padding(top = 39.dp, bottom = 28.dp)) { Scene(name) }
             }
         }
         val frame = 16_666_667L

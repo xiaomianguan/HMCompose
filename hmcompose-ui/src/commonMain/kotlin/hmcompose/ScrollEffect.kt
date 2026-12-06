@@ -94,6 +94,7 @@ fun HmPageScaffold(
                     barBottom = { statusBar + state.barHeight.toFloat() },
                     wash = if (dark) Color.Black else background,
                     dark = dark,
+                    page = background,
                 ),
         ) {
             val top = with(density) { (statusBar + state.barHeight).toDp() }
@@ -157,6 +158,8 @@ internal fun Modifier.hmGradientBlur(
     barBottom: () -> Float,
     wash: Color,
     dark: Boolean,
+    /** The page color under the content, composited into what is blurred (as on screen). */
+    page: Color,
 ): Modifier {
     val content = rememberGraphicsLayer()
     val cache = remember { BrushCache() }
@@ -208,6 +211,10 @@ internal fun Modifier.hmGradientBlur(
             band.scaleY = BlurDownsample
             band.topLeft = IntOffset(0, cut)
             band.record(halfBand) {
+                // Blur the page as it appears: the page color under the content. Otherwise translucent
+                // surfaces (dark-mode cards are white at 10%) are blurred alone and, laid over the sharp
+                // ones, double up and brighten the band.
+                drawRect(page)
                 scale(1f / BlurDownsample, 1f / BlurDownsample, pivot = Offset.Zero) {
                     translate(0f, -cut.toFloat()) { drawLayer(content) }
                 }
@@ -222,7 +229,10 @@ internal fun Modifier.hmGradientBlur(
             val sigma = Levels[1] * vp / BlurDownsample
             val radius = max(0f, (sigma - 0.5f) / 0.57735f)
             source.renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
-            source.record(half) { scale(1f / BlurDownsample, 1f / BlurDownsample, pivot = Offset.Zero) { drawLayer(content) } }
+            source.record(half) {
+                drawRect(page)
+                scale(1f / BlurDownsample, 1f / BlurDownsample, pivot = Offset.Zero) { drawLayer(content) }
+            }
             masked.compositingStrategy = CompositingStrategy.Offscreen
             masked.pivotOffset = Offset.Zero
             masked.scaleX = BlurDownsample
