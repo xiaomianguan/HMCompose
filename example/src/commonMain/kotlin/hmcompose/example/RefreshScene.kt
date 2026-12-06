@@ -45,7 +45,7 @@ fun RefreshScene() {
     ) {
         LazyColumn(Modifier.fillMaxSize(), flingBehavior = HmScrollDefaults.flingBehavior()) {
             items(40) { i ->
-                Box(Modifier.fillMaxWidth().height(56.dp).background(Color(i * 3, 120, 200)), contentAlignment = Alignment.CenterStart) {
+                Box(Modifier.fillMaxWidth().height(56.dp).background(Color(i * 3, 120, 200)), contentAlignment = Alignment.Center) { // ArkUI ListItem centers its child.
                     HmText("Row $i", Modifier.padding(start = 16.dp))
                 }
             }

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +52,22 @@ import kotlinx.coroutines.launch
 private val PickerHeight = 200.dp
 private val BandHeight = 56.dp
 private const val SnapStiffness = 180f
+
+/**
+ * Remaining fraction (1 → 0) of the engine's toss curve, `InterpolatingSpring(speed, mass 1, stiffness 20,
+ * damping 10)`, whose initial velocity is normalized to the distance.
+ */
+private fun tossRemaining(t: Float, speed: Float): Float {
+    val w = kotlin.math.sqrt(20f)
+    val z = 10f / (2f * w)
+    val root = w * kotlin.math.sqrt(z * z - 1f)
+    val r1 = -z * w + root
+    val r2 = -z * w - root
+    // u = f - 1 with u(0) = -1, u'(0) = speed.
+    val a = (speed + r2) / (r1 - r2)
+    val b = -1f - a
+    return -(a * kotlin.math.exp(r1 * t) + b * kotlin.math.exp(r2 * t))
+}
 private val Offsets = floatArrayOf(0f, 54.67f, 91.33f, 128f)
 
 private fun slotOffset(distance: Float): Float {
@@ -109,10 +126,29 @@ fun HmPickerColumn(
                 onDragStopped = { velocity ->
                     settle[0]?.cancel()
                     settle[0] = scope.launch {
-                        // Aim at the option ArkUI's friction would carry the wheel to (v / 4.2), then move
-                        // there on one critically damped spring that starts at the release velocity —
-                        // matching the emulator (near-full speed after release, easing straight into the
-                        // option, three options from a 180px swipe settled by ≈420ms).
+                        // Fast releases toss like the engine's TextPickerTossAnimationController: speed =
+                        // |v| / 1000 (px/ms, capped at 5), the wheel moves floor(30 × speed / 5) options
+                        // (`picker_max_sliding_distance` 30) on InterpolatingSpring(speed, 1, 20, 10) —
+                        // overdamped, ≈2.4s long, as recorded on HarmonyOS 7.
+                        val speed = (abs(velocity) / with(density) { 1.dp.toPx() / 3f } / 1000f).coerceAtMost(5f)
+                        if (speed >= 0.25f) {
+                            val count = floor(30f * speed / 5f)
+                            val from = position
+                            val target = clampIndex(position.roundToInt() + if (velocity < 0f) count else -count)
+                            val start = withFrameNanos { it }
+                            while (true) {
+                                val t = (withFrameNanos { it } - start) / 1e9f
+                                val u = tossRemaining(t, speed)
+                                position = target + (from - target) * u
+                                if (abs(u) < 0.0005f) break
+                            }
+                            position = target
+                            onSelect(normalize(target.roundToInt()))
+                            return@launch
+                        }
+                        // Slow releases: aim at the option ArkUI's friction would carry the wheel to (v / 4.2),
+                        // then move there on one critically damped spring that starts at the release velocity —
+                        // matching the emulator (three options from a 180px swipe settled by ≈420ms).
                         val v = -velocity / unitPx
                         val target = clampIndex((position + v / 4.2f).roundToInt().toFloat())
                         animate(position, target, v, spring(dampingRatio = 1f, stiffness = SnapStiffness)) { value, _ ->

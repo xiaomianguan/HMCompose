@@ -22,7 +22,7 @@ fun LongListScene() {
         items(80) { i ->
             Box(
                 Modifier.fillMaxWidth().height(56.dp).background(Color(i * 3, 120, 200)),
-                contentAlignment = Alignment.CenterStart,
+                contentAlignment = Alignment.Center, // ArkUI ListItem centers its child.
             ) {
                 HmText("Row $i", Modifier.padding(start = 16.dp))
             }

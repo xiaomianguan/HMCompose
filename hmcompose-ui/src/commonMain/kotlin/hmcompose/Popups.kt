@@ -1,8 +1,18 @@
 package hmcompose
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.defaultMinSize
@@ -45,6 +55,13 @@ import kotlin.math.roundToInt
 
 enum class HmPopupPlacement { Bottom, Top }
 
+private val BubbleShadowRadius = 32.dp
+private const val BubbleShadowColor = 0x1A000000L
+private val BubbleShadowY = 8.dp
+
+private val SharpEasing = CubicBezierEasing(0.33f, 0f, 0.67f, 1f)
+private val FrictionEasing = CubicBezierEasing(0.2f, 0f, 0.2f, 1f)
+
 /**
  * ArkUI `bindPopup` tip bubble. Measured on HarmonyOS 7: a light material bubble (#FAFAFA on a
  * light page) with a soft shadow, 20vp corner radius, 16vp horizontal padding, at least 48vp tall
@@ -60,7 +77,23 @@ fun HmPopupTip(
     modifier: Modifier = Modifier,
     placement: HmPopupPlacement = HmPopupPlacement.Bottom,
 ) {
-    if (!visible) return
+    // BubblePattern: entering fades in over 250ms on Curves.SHARP while sliding 8px toward the target on
+    // Curves.FRICTION; exiting reverses both in 100ms. Verified on HarmonyOS 7.
+    val progress = remember { Animatable(0f) }
+    var composed by remember { mutableStateOf(visible) }
+    LaunchedEffect(visible) {
+        if (visible) {
+            composed = true
+            progress.animateTo(1f, tween(250, easing = LinearEasing))
+        } else if (composed) {
+            progress.animateTo(0f, tween(100, easing = LinearEasing))
+            composed = false
+        }
+    }
+    if (!composed) return
+    val t = progress.value
+    val alpha = SharpEasing.transform(t)
+    val slide = (1f - FrictionEasing.transform(t)) * 8f * if (placement == HmPopupPlacement.Bottom) -1f else 1f
     val density = LocalDensity.current
     val gap = with(density) { 8.dp.roundToPx() }
     val padY = with(density) { 16.dp.roundToPx() }
@@ -68,7 +101,7 @@ fun HmPopupTip(
     val dark = HmTheme.dark
     val shape = remember(placement) { TipShape(placement) }
     Popup(popupPositionProvider = provider, onDismissRequest = onDismissRequest, properties = PopupProperties(focusable = false)) {
-        Box(Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) {
+        Box(Modifier.graphicsLayer { this.alpha = alpha; translationY = slide }.padding(horizontal = 24.dp, vertical = 16.dp)) {
             Box(
                 modifier
                     .dropShadow(shape, Shadow(16.dp, Color(if (dark) 0x40000000 else 0x1F000000), offset = DpOffset(0.dp, 4.dp)))
@@ -126,10 +159,14 @@ private class TipPosition(private val gap: Int, private val padY: Int, private v
 }
 
 /**
- * ArkUI `AlphabetIndexer`. Measured on HarmonyOS 7: 24vp-wide items on a 16vp pitch, centered in
- * the available height; 10vp letters in `font_secondary`; the selected letter in the brand color on a
- * brand circle at 10% opacity. Tapping or dragging selects; while dragging, a 56vp bubble with the
- * letter (24vp, brand) appears beside the bar.
+ * ArkUI `AlphabetIndexer`. Measured on HarmonyOS 7: 24vp-wide items on a 16vp pitch, centered in the
+ * available height; 10vp letters in `font_secondary`; the selected letter in the brand color on a brand circle
+ * at 10% opacity. Touching selects the item under the finger and shows it pressed (a 16vp
+ * `pressed_bg_area_color` circle, letter unchanged) until release, when it turns brand.
+ *
+ * With [usingPopup] (off by default, as in ArkUI) a 56vp bubble shows the letter (24vp, brand) while touching:
+ * its top is 48vp below the indexer's top and its end edge 60vp before the indexer's center
+ * (`BUBBLE_POSITION_X/Y`). It fades in over 200ms, stays 2s after release, then fades out over 400ms (Sharp).
  */
 @Composable
 fun HmAlphabetIndexer(
@@ -137,47 +174,83 @@ fun HmAlphabetIndexer(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    usingPopup: Boolean = false,
 ) {
     val colors = HmTheme.colors
+    val dark = HmTheme.dark
     val density = LocalDensity.current
     val itemPx = with(density) { 16.dp.toPx() }
-    var dragging by remember { mutableStateOf(false) }
+    var pressed by remember { mutableStateOf(false) }
+    var touches by remember { mutableStateOf(0) }
+    val bubble = remember { Animatable(0f) }
+    val select by rememberUpdatedState(onSelect)
+    LaunchedEffect(pressed, touches) {
+        if (pressed) bubble.animateTo(1f, tween(200, easing = SharpEasing))
+        else if (bubble.value > 0f) {
+            // Wait on the frame clock (not `delay`) so recordings and tests see the same timing.
+            val start = withFrameMillis { it }
+            while (withFrameMillis { it } - start < 2000) Unit
+            bubble.animateTo(0f, tween(400, easing = SharpEasing))
+        }
+    }
     fun indexAt(y: Float) = (y / itemPx).toInt().coerceIn(letters.indices)
     Box(modifier, contentAlignment = Alignment.Center) {
         Column(
             Modifier.pointerInput(letters) {
-                detectTapGestures { onSelect(indexAt(it.y)) }
-            }.pointerInput(letters) {
-                detectVerticalDragGestures(
-                    onDragStart = { dragging = true; onSelect(indexAt(it.y)) },
-                    onDragEnd = { dragging = false },
-                    onDragCancel = { dragging = false },
-                ) { change, _ -> onSelect(indexAt(change.position.y)) }
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    pressed = true
+                    touches++
+                    select(indexAt(down.position.y))
+                    do {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (change.pressed) {
+                            select(indexAt(change.position.y))
+                            change.consume()
+                        }
+                    } while (change.pressed)
+                    pressed = false
+                }
             },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             letters.forEachIndexed { index, letter ->
                 val selected = index == selectedIndex
+                val held = selected && pressed
                 Box(Modifier.size(24.dp, 16.dp), contentAlignment = Alignment.Center) {
                     if (selected) {
-                        Box(Modifier.size(16.dp).background(colors.brand.copy(alpha = 0.1f), CircleShape))
+                        val circle = when {
+                            !held -> colors.brand.copy(alpha = 0.1f)
+                            dark -> Color(0x26FFFFFF)
+                            else -> Color(0x19000000)
+                        }
+                        Box(Modifier.size(16.dp).background(circle, CircleShape))
                     }
                     HmText(
                         letter,
                         style = HmTheme.typography.caption.copy(
                             fontSize = with(density) { 10.dp.toSp() },
-                            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                            fontWeight = if (selected && !held) FontWeight.Medium else FontWeight.Normal,
                         ),
-                        color = if (selected) colors.brand else colors.secondaryText,
+                        color = if (selected && !held) colors.brand else colors.secondaryText,
                     )
                 }
             }
         }
-        if (dragging && selectedIndex in letters.indices) {
-            val y = (selectedIndex + 0.5f) * 16f - letters.size * 8f
+        if (usingPopup && bubble.value > 0f && selectedIndex in letters.indices) {
+            // The faded layer includes 48vp of room so the shadow is not clipped.
             Box(
-                Modifier.align(Alignment.Center).offset(x = (-56).dp, y = y.dp)
-                    .size(56.dp).clip(CircleShape).background(if (HmTheme.dark) Color(0xFF2E3033) else Color.White),
+                Modifier.align(Alignment.TopCenter)
+                    // Zero-size in layout so the bubble never widens the indexer; drawn 88vp left of center.
+                    .layout { measurable, _ ->
+                        val placeable = measurable.measure(Constraints())
+                        layout(0, 0) { placeable.place(-placeable.width / 2 - 88.dp.roundToPx(), 0) }
+                    }
+                    .size(152.dp)
+                    .graphicsLayer { alpha = bubble.value }.padding(48.dp)
+                    .dropShadow(CircleShape, Shadow(BubbleShadowRadius, Color(if (dark) 0x40000000 else BubbleShadowColor), offset = DpOffset(0.dp, BubbleShadowY)))
+                    .background(if (dark) Color(0xFF2E3033) else Color.White, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 HmText(

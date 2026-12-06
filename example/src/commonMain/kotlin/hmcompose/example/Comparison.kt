@@ -123,7 +123,7 @@ internal fun Comparison() {
                 contentAlignment = Alignment.Center,
             ) { HmText(options[it]) }
         }
-        HmStepper(step, options.size, "Back", "Next", { step = it }, Modifier.height(100.dp)) {
+        HmStepper(step, options.size, "Back", "Next", { step = it }, Modifier.height(100.dp), finishLabel = "Start") {
             HmText(options[it], Modifier.padding(10.dp))
         }
 

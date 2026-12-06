@@ -136,6 +136,9 @@ private fun AnimatedOverlay(visible: Boolean, content: @Composable (MutableTrans
 /** ArkUI `Curves.FRICTION`, the default curve of dialog and toast transitions. */
 private val Friction = CubicBezierEasing(0.2f, 0f, 0.2f, 1f)
 
+/** ArkUI `Curves.SHARP`. */
+private val Sharp = CubicBezierEasing(0.33f, 0f, 0.67f, 1f)
+
 @Composable
 private fun Scrim(alpha: Float, onClick: (() -> Unit)?) {
     val dark = HmTheme.dark
@@ -186,9 +189,11 @@ fun HmAlertDialog(
                 scale.animateTo(1f, spring(DialogSpringDampingRatio, DialogSpringStiffness))
             } else {
                 exiting = true
-                val maskOut = launch { mask.animateTo(0f, tween(120, easing = Friction)) }
-                launch { scale.animateTo(0.85f, tween(75, easing = EaseIn)) }
-                alpha.animateTo(0f, tween(75, easing = EaseIn))
+                // Re-measured with stall-free frames: 200ms for everything; the card shrinks linearly toward
+                // 0.77× (200ms) and fades linearly over 240ms; the mask clears on Curves.SHARP (200ms).
+                val maskOut = launch { mask.animateTo(0f, tween(200, easing = Sharp)) }
+                launch { scale.animateTo(0.77f, tween(200, easing = LinearEasing)) }
+                alpha.animateTo(0f, tween(240, easing = LinearEasing))
                 maskOut.join()
                 onExited()
             }
@@ -214,8 +219,8 @@ fun HmAlertDialog(
  * Dialog motion measured on the HarmonyOS 7 emulator (60fps recordings of `showAlertDialog`, two
  * dialog heights): it opens from 0.4× on an underdamped spring (overshoot ≈3.4%, settled ≈450ms;
  * best fit stiffness 175 / damping 18, rms 1.3%) about a pivot 1.1× its height below its top, while
- * the mask fades in linearly over ≈150ms. It closes by shrinking to ≈0.85× about its center and
- * fading out within ≈75ms (ease-in), the mask clearing over ≈120ms. The `dialog_scale_start` 0.85 /
+ * the mask fades in linearly over ≈150ms. It closes in 200ms: the card shrinks linearly
+ * toward 0.77× about its center while fading linearly over 240ms, and the mask clears on Curves.SHARP. The `dialog_scale_start` 0.85 /
  * 250ms tokens do not describe what HarmonyOS 7 renders.
  */
 private const val DialogEnterScale = 0.4f

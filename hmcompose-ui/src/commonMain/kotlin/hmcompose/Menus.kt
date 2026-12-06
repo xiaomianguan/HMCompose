@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpOffset
@@ -78,10 +79,13 @@ fun HmDropdownMenu(
     Popup(popupPositionProvider = position, onDismissRequest = onDismissRequest, properties = PopupProperties(focusable = true)) {
         val scale = remember { Animatable(0f) }
         val alpha = remember { Animatable(0f) }
+        val elapsed = remember { Animatable(0f) }
+        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
         LaunchedEffect(Unit) {
+            launch { elapsed.animateTo(MenuDrift.last().t + 33f, tween(MenuDrift.last().t.toInt() + 33, easing = LinearEasing)) }
             // Measured on HarmonyOS 7 (60fps): the menu grows from its anchor corner, overshooting ≈2%
             // around 200ms and settling by ≈360ms; interpolatingSpring(0, 1, 528, 35) from scale 0
-            // fits at 1.5% rms. It is opaque from its first visible frame.
+            // fits at 1.5% rms. It is opaque from its first visible frame. See [MenuDrift] for the offset.
             launch { alpha.animateTo(1f, tween(60, easing = LinearEasing)) }
             scale.animateTo(1f, spring(dampingRatio = 35f / (2f * sqrt(528f)), stiffness = 528f))
         }
@@ -91,10 +95,36 @@ fun HmDropdownMenu(
                 scaleX = scale.value
                 scaleY = scale.value
                 transformOrigin = TransformOrigin(0f, 0f)
+                // The drift starts two frames after the scale on HarmonyOS 7.
+                val (dx, dy) = menuDrift(elapsed.value - 33f)
+                translationX = (if (rtl) -dx else dx).dp.toPx()
+                translationY = dy.dp.toPx()
             },
             items, selectedIndex, onDismissRequest,
         )
     }
+}
+
+/**
+ * While opening, HarmonyOS 7 also translates the menu: ≈9vp toward the end (peak near 150ms) and ≈8vp down
+ * (peak near 60ms), both back to rest by ≈500ms, separately from the scale spring. No engine curve was
+ * found that produces it, so these keyframes are the measured offsets (60fps, stall frames dropped).
+ */
+private class DriftKey(val t: Float, val dx: Float, val dy: Float)
+
+private val MenuDrift = listOf(
+    DriftKey(0f, 0f, 0f), DriftKey(17f, 3f, 5.3f), DriftKey(50f, 4.3f, 8.3f), DriftKey(83f, 6.3f, 8.3f),
+    DriftKey(117f, 8.3f, 7.5f), DriftKey(150f, 9.3f, 6.2f), DriftKey(184f, 9.3f, 6.2f), DriftKey(217f, 8.3f, 5f),
+    DriftKey(250f, 6.3f, 3f), DriftKey(300f, 4.3f, 1.5f), DriftKey(350f, 3f, 1.3f), DriftKey(400f, 2f, 1f),
+    DriftKey(450f, 1f, 1f), DriftKey(500f, 0f, 0f),
+)
+
+private fun menuDrift(t: Float): Pair<Float, Float> {
+    val i = MenuDrift.indexOfLast { it.t <= t }.coerceIn(0, MenuDrift.size - 2)
+    val a = MenuDrift[i]
+    val b = MenuDrift[i + 1]
+    val f = ((t - a.t) / (b.t - a.t)).coerceIn(0f, 1f)
+    return (a.dx + (b.dx - a.dx) * f) to (a.dy + (b.dy - a.dy) * f)
 }
 
 @Composable

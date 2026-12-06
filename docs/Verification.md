@@ -83,7 +83,7 @@ Rendered through an in-tree overlay host that `HmTheme` installs, so the #330000
 | Toast | position checked on device | 36vp light pill, 16×8vp padding, bottom 80vp above the navigation area |
 | Bottom sheet (medium) | 0.14% of pixels | 60% of the window, 32vp corners, 8vp inset + 56vp header, 40vp close button |
 
-Dialog motion (60fps, two dialog heights) does not follow the `dialog_scale_start`/250ms tokens. It opens from 0.4× on a spring that overshoots ≈3.4% and settles by ≈450ms (fit: stiffness 175, damping 18, 1.3% rms), scaling about a point 1.1× its height below its top; the mask fades in linearly over ≈150ms. It closes by shrinking toward 0.85× about its center and fading out within ≈75ms. The Compose dialog stays within ≈0.03 of the native scale through the opening.
+Dialog motion (60fps, two dialog heights) does not follow the `dialog_scale_start`/250ms tokens. It opens from 0.4× on a spring that overshoots ≈3.4% and settles by ≈450ms (fit: stiffness 175, damping 18, 1.3% rms), scaling about a point 1.1× its height below its top; the mask fades in linearly over ≈150ms. It closes in 200ms, shrinking linearly toward 0.77× about its center while fading over ≈240ms (see below). The Compose dialog stays within ≈0.03 of the native scale through the opening.
 
 The sheet slides up on a critically damped spring (stiffness ≈328, damping ratio ≈0.99), with the mask tracking the slide. Measured progress is 0.70 at 132ms and 0.94 at 247ms, against 0.69 and 0.94 for the spring.
 
@@ -95,7 +95,7 @@ Static frames: 0.24% of pixels differ with the menu closed and 0.24% with it ope
 - Select: white 40vp capsule with a soft shadow, 16fp medium value, 16vp `arrowtriangle_down_fill` symbol, 16vp from the symbol to the trailing edge.
 - Menu (`bindMenu`): 8vp below the anchor, start-aligned, at least 144vp wide (wraps its items), 20vp radius (fitted to the corner curve), #FCFDFF fill with a shadow, 4vp vertical padding, 48vp items with 16vp insets and 1px dividers inset 16vp.
 
-Menu opening (tap on the anchor, 60fps): the menu grows from its anchor corner and overshoots ≈2% around 200–250ms, settling by ≈360ms. `interpolatingSpring(0, 1, 528, 35)` from scale 0 fits the native width trace at 1.5% rms and is what HMCompose uses; the Compose trace reaches each stage within ≈2 frames of native. Native also drifts ≈10vp right and ≈4vp down during the opening and settles back by ≈500ms; this drift is not reproduced.
+Menu opening (tap on the anchor, 60fps): the menu grows from its anchor corner and overshoots ≈2% around 200–250ms, settling by ≈360ms. `interpolatingSpring(0, 1, 528, 35)` from scale 0 fits the native width trace at 1.5% rms and is what HMCompose uses; the Compose trace reaches each stage within ≈2 frames of native. Native also translates the menu during the opening (see below); HMCompose reproduces it.
 
 ## Compare scene, first screen (`Index.ets` ↔ `Comparison.kt`)
 
@@ -191,12 +191,21 @@ Measured dark values that differ from a straight token lookup: page #000000; lis
 
 LoadingProgress uses ArkUI's dark branch: an opaque white ring with a slight blur over a wider blurred halo ring, and a fully opaque white comet. As in light mode, HarmonyOS 7 skips the engine's opacity blend, so the halo is opaque; its brightness profile then matches the emulator within ≈5 levels.
 
+## Closing the remaining items
+
+| Item | Native behavior (HarmonyOS 7) | Result |
+| --- | --- | --- |
+| Stepper, last step | "‹ Back" plus a plain "Start" label at the end (no chevron) | `finishLabel` added; page matches at 0.17% |
+| Pickers, dark mode | — | 0.14% of pixels differ |
+| Pickers, fast fling | The engine's toss, not a decay: floor(30 × speed / 5) options (speed = px/ms, capped at 5) on `InterpolatingSpring(speed, 1, 20, 10)`, ≈2.5s of motion | Ported; motion lasts ≈2.5s on both. The landing option differs only because the injected swipe's measured speed differs between the two input paths |
+| Refresh, dark mode | — | 0.05% of pixels differ (the list rows were left-aligned in the Compose scene; ArkUI `ListItem` centers its child) |
+| Refresh, release short of the threshold | Springs back from ≈53vp | Normalized return within ≈0.01 of native on every frame native rendered |
+| Popup tip motion | `BubblePattern`: fade in 250ms on Curves.SHARP while sliding 8px toward the target on Curves.FRICTION; hide in 100ms | Ported; alpha samples within ≈0.05 |
+| AlphabetIndexer popup | Off by default (`usingPopup`). The bubble's top sits 48vp below the indexer's top and its end edge 60vp before the indexer's center; it fades in over 200ms, stays 2s after release, and fades out over 400ms (Sharp). The touched item shows a 16vp #19000000 circle until release, then turns brand | Ported; bubble bounds within 1px, shadow profile within ≈3 levels on all sides |
+| Dialog close | 200ms: the card shrinks linearly toward 0.77×, fading over ≈240ms; the mask clears on Curves.SHARP | Ported; mask and scale within one frame. The earlier ≈75ms reading came from stalled emulator frames |
+| Menu opening drift | A translation separate from the scale: ≈9vp toward the end (peak near 150ms) and ≈8vp down (peak near 60ms), back to rest by ≈500ms | Reproduced from the measured keyframes; left edge within 2.3px per frame |
+| Glass under motion | — | At matched scroll offsets, the floating tab bar's mean error (1.9–2.5%) equals its error at rest; the blur follows the content with no stale samples |
+
 ## Not yet verified
 
-- Glass refraction while content moves behind it.
-- The menu's opening drift (see above).
-- The dialog's closing animation against a Compose recording.
-- Pickers in dark mode, and long, fast flings on the pickers.
-- The popup tip's appear animation and the indexer's drag bubble.
-- The Stepper's last step on HarmonyOS (ArkUI may show a default end label there; HmStepper hides the end button).
-- Refresh in dark mode, and releasing just short of the refreshing threshold.
+Nothing is currently open. New components are verified as they are added.

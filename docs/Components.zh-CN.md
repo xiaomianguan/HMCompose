@@ -269,10 +269,11 @@ HDS `ComposeListItem`：最小高度 48vp（带副标题时 64vp），内边距 
 ### HmAlphabetIndexer
 
 ```kotlin
-fun HmAlphabetIndexer(letters: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier)
+fun HmAlphabetIndexer(letters: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier,
+    usingPopup: Boolean = false)
 ```
 
-ArkUI `AlphabetIndexer`：宽 24vp、间距 16vp 的条目在可用高度内居中，字母为 10vp 灰色；选中字母为品牌色，底部为 10% 品牌色圆形。点击或拖动选择；拖动时在索引条旁显示 56vp 字母气泡。
+ArkUI `AlphabetIndexer`：宽 24vp、间距 16vp 的条目在可用高度内居中，字母为 10vp 灰色；选中字母为品牌色，底部为 10% 品牌色圆形。触摸时选中手指下的条目，并在松手前显示按下状态（16vp 灰色圆形）。开启 `usingPopup` 后，触摸期间在索引条顶部旁显示 56vp 字母气泡，松手 2s 后淡出。
 
 ### HmSubHeader
 
@@ -357,10 +358,11 @@ fun HmSwiper(state: PagerState, pageDescription: (Int) -> String, modifier: Modi
 
 ```kotlin
 fun HmStepper(step: Int, steps: Int, backLabel: String, nextLabel: String, onStepChange: (Int) -> Unit,
-    modifier: Modifier = Modifier, content: @Composable (Int) -> Unit)
+    modifier: Modifier = Modifier, finishLabel: String? = null, onFinish: () -> Unit = {},
+    content: @Composable (Int) -> Unit)
 ```
 
-ArkUI `Stepper`：步骤内容居中显示在 48vp 控制行上方。第一步隐藏 "‹ 上一步"，最后一步隐藏 "下一步 ›"；标签为 16fp 中等字重，带 6×12vp 箭头，距边缘 24vp，按下时显示 8vp 圆角背景。
+ArkUI `Stepper`：步骤内容居中显示在 48vp 控制行上方。第一步隐藏 "‹ 上一步"；最后一步的末端按钮显示不带箭头的 `finishLabel`（ArkUI 显示 "Start"），为 null 时不显示；标签为 16fp 中等字重，带 6×12vp 箭头，距边缘 24vp，按下时显示 8vp 圆角背景。
 
 ## 反馈
 
@@ -476,7 +478,7 @@ fun HmPopupTip(visible: Boolean, message: String, onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier, placement: HmPopupPlacement = HmPopupPlacement.Bottom)
 ```
 
-ArkUI `bindPopup` 提示气泡。将其与锚点放在同一个 `Box` 中。浅色气泡（圆角 20vp，最小高度 48vp，内边距 16vp，14fp 文字）带 16×8vp 圆头箭头，以锚点为中心对齐，箭头尖端距锚点 8vp。
+ArkUI `bindPopup` 提示气泡。将其与锚点放在同一个 `Box` 中。浅色气泡（圆角 20vp，最小高度 48vp，内边距 16vp，14fp 文字）带 16×8vp 圆头箭头，以锚点为中心对齐，箭头尖端距锚点 8vp。出现时在 250ms 内淡入并向锚点滑动 8px，隐藏用时 100ms。
 
 ### HmOverlay
 

@@ -32,11 +32,13 @@ import hmcompose.HmTheme
 @Composable
 fun PopupsScene() {
     var show by remember { mutableStateOf(false) }
+    var showTop by remember { mutableStateOf(false) }
     var selected by remember { mutableIntStateOf(3) }
     LaunchedEffect(Unit) {
         val start = withFrameMillis { it }
         while (withFrameMillis { it } - start < 300) Unit
         show = true
+        showTop = true
     }
     val letters = listOf("#") + ('A'..'Z').map { it.toString() }
     Row(
@@ -49,14 +51,14 @@ fun PopupsScene() {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box {
-                HmButton("Below", {})
-                HmPopupTip(show, "Tap here to add a widget", { show = false })
+                HmButton("Below", { show = !show })
+                HmPopupTip(show, "Tap here to add a widget", { })
             }
             Box {
                 HmButton("Above", {})
-                HmPopupTip(show, "Tip above", { show = false }, placement = HmPopupPlacement.Top)
+                HmPopupTip(showTop, "Tip above", { showTop = false }, placement = HmPopupPlacement.Top)
             }
         }
-        HmAlphabetIndexer(letters, selected, { selected = it }, Modifier.fillMaxHeight(0.8f))
+        HmAlphabetIndexer(letters, selected, { selected = it }, Modifier.fillMaxHeight(0.8f), usingPopup = true)
     }
 }

@@ -269,10 +269,11 @@ HDS `ComposeListItem`: at least 48vp tall (64vp with a subtitle), 12vp padding, 
 ### HmAlphabetIndexer
 
 ```kotlin
-fun HmAlphabetIndexer(letters: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier)
+fun HmAlphabetIndexer(letters: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier,
+    usingPopup: Boolean = false)
 ```
 
-ArkUI `AlphabetIndexer`: 24vp-wide items on a 16vp pitch, centered in the available height, with 10vp gray letters; the selected letter is brand on a 10% brand circle. Tap or drag to select; while dragging, a 56vp bubble shows the letter beside the bar.
+ArkUI `AlphabetIndexer`: 24vp-wide items on a 16vp pitch, centered in the available height, with 10vp gray letters; the selected letter is brand on a 10% brand circle. Touching selects the item under the finger and shows it pressed (a 16vp gray circle) until release. With `usingPopup`, a 56vp bubble shows the letter beside the top of the bar while touching, then fades out 2s after release.
 
 ### HmSubHeader
 
@@ -357,10 +358,11 @@ ArkUI `Swiper` with its dot indicator: 6vp dots and a 12×6vp selected pill, 8vp
 
 ```kotlin
 fun HmStepper(step: Int, steps: Int, backLabel: String, nextLabel: String, onStepChange: (Int) -> Unit,
-    modifier: Modifier = Modifier, content: @Composable (Int) -> Unit)
+    modifier: Modifier = Modifier, finishLabel: String? = null, onFinish: () -> Unit = {},
+    content: @Composable (Int) -> Unit)
 ```
 
-ArkUI `Stepper`: the step content is centered above a 48vp control row. "‹ Back" is hidden on the first step and "Next ›" on the last; labels are 16fp medium with 6×12vp chevrons, 24vp from the edges, and show an 8vp-rounded pressed background.
+ArkUI `Stepper`: the step content is centered above a 48vp control row. "‹ Back" is hidden on the first step; on the last step the end button shows `finishLabel` without a chevron (ArkUI shows "Start"), or nothing when it is null; labels are 16fp medium with 6×12vp chevrons, 24vp from the edges, and show an 8vp-rounded pressed background.
 
 ## Feedback
 
@@ -476,7 +478,7 @@ fun HmPopupTip(visible: Boolean, message: String, onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier, placement: HmPopupPlacement = HmPopupPlacement.Bottom)
 ```
 
-ArkUI `bindPopup` tip. Place it in a `Box` with its anchor. A light bubble (20vp radius, at least 48vp tall, 16vp padding, 14fp text) with a 16×8vp rounded arrow, centered on the anchor with the arrow tip 8vp from it.
+ArkUI `bindPopup` tip. Place it in a `Box` with its anchor. A light bubble (20vp radius, at least 48vp tall, 16vp padding, 14fp text) with a 16×8vp rounded arrow, centered on the anchor with the arrow tip 8vp from it. It fades in over 250ms while sliding 8px toward the anchor, and hides in 100ms.
 
 ### HmOverlay
 

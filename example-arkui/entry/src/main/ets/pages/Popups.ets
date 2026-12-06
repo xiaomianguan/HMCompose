@@ -15,11 +15,12 @@ struct Popups {
     Row() {
       Column({ space: 120 }) {
         Button('Below')
+          .onClick(() => { this.showTip = !this.showTip; })
           .bindPopup(this.showTip, { message: 'Tap here to add a widget', placement: Placement.Bottom })
         Button('Above')
           .bindPopup(this.showTop, { message: 'Tip above', placement: Placement.Top })
       }.layoutWeight(1).padding({ top: 120 })
-      AlphabetIndexer({ arrayValue: this.letters, selected: 3 }).height('80%')
+      AlphabetIndexer({ arrayValue: this.letters, selected: 3 }).height('80%').usingPopup(true)
     }
     .width('100%').height('100%').alignItems(VerticalAlign.Top)
     .backgroundColor($r('sys.color.background_secondary'))

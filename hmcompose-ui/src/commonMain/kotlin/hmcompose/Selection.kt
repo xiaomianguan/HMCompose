@@ -155,7 +155,8 @@ fun HmSwiper(
 
 /**
  * ArkUI `Stepper`. The page content is centered above a 48vp control row; the start button ("‹ back") is
- * hidden on the first step and the end button ("next ›") on the last. Labels are 16fp medium in
+ * hidden on the first step. On the last step the end button becomes [finishLabel] without a chevron (ArkUI shows
+ * "Start" there), or is hidden when [finishLabel] is null. Labels are 16fp medium in
  * `font_primary` with 6×12vp chevrons 8vp away, 24vp from the edges; buttons show
  * `button_bg_color_pressed` on an 8vp-rounded 40vp background while pressed.
  */
@@ -167,6 +168,8 @@ fun HmStepper(
     nextLabel: String,
     onStepChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    finishLabel: String? = null,
+    onFinish: () -> Unit = {},
     content: @Composable (Int) -> Unit,
 ) {
     require(steps > 0 && step in 0 until steps) { "Step must be within the step count" }
@@ -175,18 +178,19 @@ fun HmStepper(
         Box(Modifier.fillMaxWidth().height(48.dp)) {
             if (step > 0) StepperButton(backLabel, forward = false, Modifier.align(Alignment.CenterStart)) { onStepChange(step - 1) }
             if (step < steps - 1) StepperButton(nextLabel, forward = true, Modifier.align(Alignment.CenterEnd)) { onStepChange(step + 1) }
+            else if (finishLabel != null) StepperButton(finishLabel, forward = true, Modifier.align(Alignment.CenterEnd), arrow = false, onClick = onFinish)
         }
     }
 }
 
 @Composable
-private fun StepperButton(label: String, forward: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun StepperButton(label: String, forward: Boolean, modifier: Modifier, arrow: Boolean = true, onClick: () -> Unit) {
     val colors = HmTheme.colors
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val pressColor = if (HmTheme.dark) Color(0x26FFFFFF) else Color(0x19000000)
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val arrow = @Composable {
+    val chevron = @Composable {
         Canvas(Modifier.size(12.dp, 24.dp)) {
             val pointsRight = forward != rtl
             val s = 1.33.dp.toPx()
@@ -207,8 +211,8 @@ private fun StepperButton(label: String, forward: Boolean, modifier: Modifier, o
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (!forward) arrow()
+        if (arrow && !forward) chevron()
         HmText(label, style = HmTheme.typography.body.copy(fontWeight = FontWeight.Medium), color = colors.text)
-        if (forward) arrow()
+        if (arrow && forward) chevron()
     }
 }
