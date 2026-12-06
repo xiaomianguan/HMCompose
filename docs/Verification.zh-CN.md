@@ -173,7 +173,7 @@ TextPicker、TimePicker（12 小时制）与 DatePicker 共用同一个滚轮列
 | 对照页顶部 | 0.07% | 0.07% |
 | 对照页，滚动 600vp | 0.04% | 0.04% |
 | 对照页底部（分页、导航、浮层） | 1.3% | 0.17%（深色 0.23%） |
-| RTL 下的 Controls | 1.4% | 0.17% |
+| RTL 下的 Controls | 未测量 | 0.17% |
 | 使用 Mini 标题的 AppShell | 未测量 | 0.20% |
 
 - Mini 标题：HarmonyOS 7 以 26fp 绘制，比 20fp 的 `navigation_mini_title_font_size` 令牌大 30%（在全屏 AppShell 上测得）。

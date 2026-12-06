@@ -173,7 +173,7 @@ Static frames (light and dark), with the native page scrolled by the `scroll` la
 | Compare, top | 0.07% | 0.07% |
 | Compare, scrolled 600vp | 0.04% | 0.04% |
 | Compare, bottom (paging, navigation, overlays) | 1.3% | 0.17% (dark 0.23%) |
-| Controls in RTL | 1.4% | 0.17% |
+| Controls in RTL | not measured | 0.17% |
 | AppShell with a Mini title | not measured | 0.20% |
 
 - Mini title: HarmonyOS 7 draws it at 26fp, 30% larger than the 20fp `navigation_mini_title_font_size` token (measured on the full-screen AppShell).
