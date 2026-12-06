@@ -203,7 +203,7 @@ fun HmSwitch(
 }
 
 
-private fun DrawScope.drawCheckmark(ink: Color) {
+internal fun DrawScope.drawCheckmark(ink: Color) {
     val start = Offset(size.width * 0.28f, size.height * 0.51f)
     val joint = Offset(size.width * 0.44f, size.height * 0.67f)
     val end = Offset(size.width * 0.73f, size.height * 0.35f)

@@ -57,25 +57,25 @@ HmTheme {
 | --- | --- |
 | 基础 | `HmTheme`、`HmText`、`HmIcon`、`HmDivider`、`HmCard`、`HmBadge`、`HmBadgedBox` |
 | 按钮与选择 | `HmButton`、`HmIconButton`、`HmToggleButton`、`HmCheckbox`、`HmRadioButton`、`HmSwitch`、`HmChip`、`HmProgressButton`、`HmSegmentButton`、`HmRating`、`HmCounter` |
-| 输入 | `HmTextField`（TextInput、TextArea、Search）、`HmSelect`、`HmSlider`（OutSet、InSet、步长）、`HmTextPicker`、`HmTimePicker`、`HmDatePicker` |
-| 列表 | `HmListGroup`、`HmListItem`、`HmSubHeader`、`HmAlphabetIndexer` |
-| 导航 | `HmTitleBar`、`HmTitleBarButton`、`HmBottomTabs`、`HmFloatingTabBar`、`HmTabBar`、`HmTabs`、`HmSwiper`、`HmStepper` |
+| 输入 | `HmTextField`（TextInput、TextArea、Search、密码、错误提示、计数）、`HmSelect`、`HmSlider`（OutSet、InSet、步长）、`HmTextPicker`、`HmTimePicker`、`HmDatePicker` |
+| 列表 | `HmListGroup`、`HmListItem`、`HmSubHeader`、`HmAlphabetIndexer`、`HmSwipeActionItem`、`Modifier.hmScrollbar` |
+| 导航 | `HmTitleBar`（Full、Mini、可收起的 Free）、`HmEditableTitleBar`、`HmTitleBarButton`、`HmToolBar`、`HmBottomTabs`、`HmFloatingTabBar`、`HmTabBar`、`HmTabs`、`HmSwiper`、`HmStepper` |
 | 反馈 | `HmProgress`（线性、环形、月食、胶囊）、`HmLoadingProgress`、`HmRefresh`、`HmToastHost` |
 | 图表 | `HmGauge`、`HmDataPanel` |
 | 文本与手势 | `HmHyperlink`、`HmMarquee`、`HmPatternLock` |
-| 浮层 | `HmAlertDialog`、`HmBottomSheet`、`HmDropdownMenu`、`HmPopupTip`、`HmOverlay` |
+| 浮层 | `HmAlertDialog`、`HmSelectDialog`、`HmConfirmDialog`、`HmLoadingDialog`、`HmBottomSheet`、`HmDropdownMenu`、`HmPopupTip`、`HmOverlay` |
 | 玻璃与动效 | `HmGlass`、`Modifier.hmBackdrop`、`HmOverscroll`、`HmScrollDefaults`、`HmSymbolEffects` |
 
 ### 示例应用
 
-示例应用参照 miuix 示例的布局：悬浮玻璃标签栏下有四个页面（首页、图标、颜色、设置），每个页面带大标题，其他页面从右侧滑入叠加在上方。
+示例应用参照 miuix 示例的布局：悬浮玻璃标签栏下有四个页面（首页、图标、颜色、设置），每个页面带大标题，并在页面滚动时收进顶部行（ArkUI 默认的 Free 模式），其他页面从右侧滑入叠加在上方。内容延伸到透明的 Android 导航栏下方。
 
-- **首页**按分区展示全部组件：按钮、选择控件、标签与分段按钮、输入、进度、选择器（在底部面板中）、浮层与分页。“更多页面”可打开下拉刷新、图表、图案锁、带字母索引条的联系人列表、文字样式和“关于”。
+- **首页**带有可筛选分区的搜索框，并按分区展示全部组件：按钮、选择控件、标签与分段按钮、输入（含密码、错误提示与计数输入框）、进度、选择器（在底部面板中）、浮层（提示、单选、确认与加载对话框，底部面板，Toast，菜单与提示气泡）与分页。“更多页面”可打开收件箱（滑动操作、滚动条与工具栏）、编辑页（可编辑标题栏、表单与放弃更改对话框）、下拉刷新、图表、图案锁、带字母索引条的联系人列表、文字样式和“关于”。
 - **图标**展示所选图标包（HarmonyOS Symbol、Solar 或 MingCute）中的全部 `HmIcon`。
 - **颜色**列出主题中各颜色角色在当前模式下的取值。
 - **设置**可在跟随系统、浅色和深色之间切换，并选择图标包。
 
-在 Android 上，系统返回手势会先关闭对话框和底部面板，再返回上一页。
+在 Android 上，系统返回手势会先关闭对话框和底部面板，再返回上一页。标题栏的“更多”按钮（四个点）只用于打开放不下的操作组成的菜单。
 
 [组件参考](docs/Components.zh-CN.md)列出了全部参数和示例。[使用指南](docs/Guide.zh-CN.md)介绍主题、图标、玻璃材质、滚动和浮层。
 

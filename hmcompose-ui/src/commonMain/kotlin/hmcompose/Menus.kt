@@ -55,7 +55,7 @@ import kotlin.math.sqrt
 import kotlinx.coroutines.launch
 
 @Immutable
-data class HmMenuItem(val text: String, val onClick: () -> Unit, val enabled: Boolean = true)
+data class HmMenuItem(val text: String, val onClick: () -> Unit, val enabled: Boolean = true, val icon: HmIcon? = null)
 
 /**
  * ArkUI `Menu` / `bindMenu`. Measured on HarmonyOS 7: the menu opens 8vp below its anchor
@@ -75,12 +75,15 @@ fun HmDropdownMenu(
     if (!expanded) return
     val density = LocalDensity.current
     val gap = with(density) { 8.dp.roundToPx() }
-    val position = remember(gap) { MenuPosition(gap) }
+    val shadowRoom = with(density) { 24.dp.roundToPx() }
+    val endAligned = remember { mutableStateOf(false) }
+    val position = remember(gap, shadowRoom) { MenuPosition(gap, shadowRoom) { endAligned.value = it } }
     Popup(popupPositionProvider = position, onDismissRequest = onDismissRequest, properties = PopupProperties(focusable = true)) {
         val scale = remember { Animatable(0f) }
         val alpha = remember { Animatable(0f) }
         val elapsed = remember { Animatable(0f) }
-        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+        // A menu that would leave the window aligns its end with the anchor's end (title-bar overflow menus).
+        val rtl = (LocalLayoutDirection.current == LayoutDirection.Rtl) != endAligned.value
         LaunchedEffect(Unit) {
             launch { elapsed.animateTo(MenuDrift.last().t + 33f, tween(MenuDrift.last().t.toInt() + 33, easing = LinearEasing)) }
             // Measured on HarmonyOS 7 (60fps): the menu grows from its anchor corner, overshooting ≈2%
@@ -94,7 +97,7 @@ fun HmDropdownMenu(
                 this.alpha = alpha.value
                 scaleX = scale.value
                 scaleY = scale.value
-                transformOrigin = TransformOrigin(0f, 0f)
+                transformOrigin = TransformOrigin(if (rtl) 1f else 0f, 0f)
                 // The drift starts two frames after the scale on HarmonyOS 7.
                 val (dx, dy) = menuDrift(elapsed.value - 33f)
                 translationX = (if (rtl) -dx else dx).dp.toPx()
@@ -160,6 +163,11 @@ private fun MenuSurface(modifier: Modifier, items: List<HmMenuItem>, selectedInd
                         .padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    if (item.icon != null) {
+                        // `menu_icon_side_length` 24vp, `icon_content_padding` 8vp before the label.
+                        HmIcon(item.icon, null, tint = colors.text.copy(alpha = if (item.enabled) colors.text.alpha else 0.4f))
+                        Spacer(Modifier.width(8.dp))
+                    }
                     HmText(
                         item.text,
                         style = HmTheme.typography.body,
@@ -176,18 +184,32 @@ private fun MenuSurface(modifier: Modifier, items: List<HmMenuItem>, selectedInd
     }
 }
 
-private class MenuPosition(private val gap: Int) : PopupPositionProvider {
+private class MenuPosition(
+    private val gap: Int,
+    private val shadowRoom: Int,
+    private val onEndAligned: (Boolean) -> Unit,
+) : PopupPositionProvider {
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize,
     ): IntOffset {
-        val x = if (layoutDirection == LayoutDirection.Ltr) anchorBounds.left else anchorBounds.right - popupContentSize.width
+        // The popup content carries [shadowRoom] past the menu's end for its shadow.
+        val menuWidth = popupContentSize.width - shadowRoom
+        val ltr = layoutDirection == LayoutDirection.Ltr
+        val fitsFromStart = if (ltr) anchorBounds.left + menuWidth <= windowSize.width else anchorBounds.right - menuWidth >= 0
+        onEndAligned(!fitsFromStart)
+        val x = when {
+            ltr && fitsFromStart -> anchorBounds.left
+            ltr -> anchorBounds.right - menuWidth
+            fitsFromStart -> anchorBounds.right - popupContentSize.width
+            else -> anchorBounds.left - shadowRoom
+        }
         val below = anchorBounds.bottom + gap
         val y = if (below + popupContentSize.height <= windowSize.height) below
         else (anchorBounds.top - gap - popupContentSize.height).coerceAtLeast(0)
-        return IntOffset(x.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)), y)
+        return IntOffset(x.coerceIn(0, (windowSize.width - menuWidth).coerceAtLeast(0)), y)
     }
 }
 

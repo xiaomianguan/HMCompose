@@ -187,7 +187,7 @@ Static frames (light and dark), with the native page scrolled by the `scroll` la
 
 Static frame: 0.29% of pixels differ in light mode and 0.28% in dark mode, most of it the marquee caught at a different scroll position.
 
-- Slider: re-measured against two pages. The block travels 12vp inside the edges (not 8vp) and the track's round caps reach 2vp past that travel; step dots are track-colored 4vp circles at each step on the empty part. InSet: a 20vp track inset 6vp, the 12vp block travelling 10vp inside its ends, the fill reaching the block plus 10vp. The Compare page's slider moved with this (its top screen stays at 0.07%).
+- Slider: re-measured against two pages. The block travels 12vp inside the edges (not 8vp) and the track's round caps reach 2vp past that travel; step dots are track-colored 4vp circles at each step on the empty part. InSet: a 20vp track inset 6vp, the 12vp block traveling 10vp inside its ends, the fill reaching the block plus 10vp. The Compare page's slider moved with this (its top screen stays at 0.07%).
 - Marquee: 213px/s on the emulator, exactly `step` (6vp) per 85ms (`DEFAULT_MARQUEE_SCROLL_DELAY`); Compose 212px/s. The first pass starts at the start edge (`fromStart`), later passes enter from the end edge.
 - PatternLock: matched frames at the same finger position agree on dot sizes (6 → 7vp), the 11vp background circles, the 12vp path and its cut-outs, and the light ring.
 - Hyperlink: same glyph bounds as native. In light mode native glyph cores render darker than #0A59F7 (≈(5, 67, 204)); dark mode matches #5291FF. HarmonyOS's text rasterizer darkens thin light-background text in the same way elsewhere (for example the Counter digits), so the color is kept at the token.
@@ -214,6 +214,43 @@ LoadingProgress uses ArkUI's dark branch: an opaque white ring with a slight blu
 | Dialog close | 200ms: the card shrinks linearly toward 0.77×, fading over ≈240ms; the mask clears on Curves.SHARP | Ported; mask and scale within one frame. The earlier ≈75ms reading came from stalled emulator frames |
 | Menu opening drift | A translation separate from the scale: ≈9vp toward the end (peak near 150ms) and ≈8vp down (peak near 60ms), back to rest by ≈500ms | Reproduced from the measured keyframes; left edge within 2.3px per frame |
 | Glass under motion | — | At matched scroll offsets, the floating tab bar's mean error (1.9–2.5%) equals its error at rest; the blur follows the content with no stale samples |
+
+## Navigation Free title (`NavFree.ets` ↔ `NavFreeScene.kt`)
+
+ArkUI Navigation's default title mode is `Free`: the 30fp title sits under the menu row and collapses into it as the content scrolls. HMCompose previously treated the title as fixed.
+
+| Check | HarmonyOS 7 | HMCompose |
+| --- | --- | --- |
+| First screen (title, Search, menus) | — | 0.03% of pixels differ (dark 0.08%) |
+| Search with text | 16vp xmark clear button centered 20vp from the end | 0.03% |
+| Collapse while scrolling | bar 112 → 56vp, title 30 → 26fp sliding into the menu row, 1:1 with the scroll | title position within 2–4px over the whole drag |
+| Partial collapse released | springs to the nearer state in ≈200ms | same |
+| Five menus | first two plus a `dot_grid_2x2` More button; its menu is end-aligned under it, rows with a 24vp icon 16vp in and 8vp before the label | same layout |
+
+## Forms (`Forms.ets` ↔ `FormsScene.kt`)
+
+Static frame: 0.31% of pixels differ (dark 0.39%). Most of the difference is the scroll bar's fade state at capture time. In dark mode, the native ToolBar draws its symbols black because the test page sets no font color.
+
+| Element | HarmonyOS 7 | HMCompose |
+| --- | --- | --- |
+| Password dots | 10px dots on a 48px (16vp) pitch | identical columns and rows |
+| Error text | 12fp `warning`, 16vp in, 8vp below the field, 8vp below the text | identical rows |
+| Counter "5/20" | 10fp at #66000000, right-aligned in a 22.33vp row | identical box |
+| Scroll bar | 4vp thumb 4vp from the end, black at 40% (dark: white at 40%, sampled (117, 117, 117) on both); fades in over 100ms while scrolling, holds ≈2s, fades out over 250ms; a scrollable list flashes it on first appearance (200ms fade-in) | thumb ends within 2px (anti-aliasing); same timing |
+| Swipe action | 1:1 follow; 80vp cell; release springs to the nearer state | peak 330px on both; the settle curve agrees within ≈2px per frame |
+| ToolBar | 1px divider at the top of the 56vp bar; icons 10vp below it; labels 10fp medium | icon and label rows identical relative to the divider |
+
+## Advanced dialogs and EditableTitleBar (`AppDialogs.ets` ↔ `AppDialogsScene.kt`)
+
+| Component | Light | Dark | Measured |
+| --- | --- | --- | --- |
+| SelectDialog | 0.05% | 0.08% | title baseline 34.67vp; rows 48vp with a 1px divider, 16fp medium; only the selected row shows its 20vp radio (unselected radios are hidden); Cancel 33vp below the rows; 30.67vp below the button |
+| ConfirmDialog | 0.17% | 0.19% | title 33.33vp, message (16fp medium) 70.67vp; a 20vp circle checkbox (#33000000 outline) 18vp under the message, with a 14fp medium label 8vp after it; buttons 52.33vp below the label |
+| LoadingDialog | 0.01% | 0.04% | 96vp card; 16fp text with its baseline at 53.33vp; 40vp LoadingProgress centered on the card at its end |
+| EditableTitleBar | 0.02% | 0.04% | Mini-height row; 40vp buttons on a `comp_background_tertiary` circle; 20fp bold title at 64vp; the xmark and chevron are drawn larger than the 24vp menu glyphs |
+| Alert with only a message | 0.09% | — | message baseline 38.67vp, buttons 76vp, 30.67vp below the buttons (not the titled layout) |
+
+The titled AlertDialog was re-measured after the shared card was refactored and still matches native exactly.
 
 ## Not yet verified
 

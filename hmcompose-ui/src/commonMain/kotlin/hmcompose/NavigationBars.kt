@@ -1,5 +1,19 @@
 package hmcompose
 
+import androidx.compose.ui.util.lerp
+import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.foundation.layout.offset
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -35,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
@@ -49,20 +64,74 @@ import kotlin.math.pow
 // ---------------------------------------------------------------------------------------------
 
 /** Navigation title modes, matching ArkUI `NavigationTitleMode`. */
-enum class HmTitleMode { Full, Mini }
+/**
+ * ArkUI `NavigationTitleMode`. [Free] (ArkUI's default) shows the large title and collapses it into the
+ * top row as content scrolls; [Full] keeps the large title; [Mini] shows only the single row.
+ */
+enum class HmTitleMode { Full, Mini, Free }
 
 @Immutable
 data class HmTitleBarMenu(val icon: HmIcon, val label: String, val onClick: () -> Unit)
 
 /**
+ * Scroll state of a [HmTitleMode.Free] title bar. Attach [nestedScrollConnection] to the scrolling content
+ * (`Modifier.nestedScroll(state.nestedScrollConnection)`) so scrolling collapses and expands the title.
+ */
+@Stable
+class HmTitleBarState {
+    /** How far the title has collapsed, in pixels (0 = expanded). */
+    var collapsedPx by mutableFloatStateOf(0f)
+        private set
+    internal var rangePx by mutableFloatStateOf(0f)
+
+    /** 0 when expanded, 1 when collapsed into the top row. */
+    val collapsedFraction: Float get() = if (rangePx <= 0f) 0f else (collapsedPx / rangePx).coerceIn(0f, 1f)
+
+    private val settle = Animatable(0f)
+
+    val nestedScrollConnection: NestedScrollConnection = object : NestedScrollConnection {
+        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+            // Content moving up collapses the title before the content itself scrolls.
+            if (available.y >= 0f || collapsedPx >= rangePx) return Offset.Zero
+            val delta = maxOf(available.y, -(rangePx - collapsedPx))
+            collapsedPx -= delta
+            return Offset(0f, delta)
+        }
+
+        override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+            // Once the content is back at its top, the remaining pull expands the title.
+            if (available.y <= 0f || collapsedPx <= 0f) return Offset.Zero
+            val delta = minOf(available.y, collapsedPx)
+            collapsedPx -= delta
+            return Offset(0f, delta)
+        }
+
+        override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+            // A release part-way springs to the nearer state (measured ≈200ms on HarmonyOS 7).
+            if (collapsedPx > 0f && collapsedPx < rangePx) {
+                val target = if (collapsedPx > rangePx / 2) rangePx else 0f
+                settle.snapTo(collapsedPx)
+                settle.animateTo(target, spring(dampingRatio = 1f, stiffness = 600f)) { collapsedPx = value }
+            }
+            return Velocity.Zero
+        }
+    }
+}
+
+@Composable
+fun rememberHmTitleBarState(): HmTitleBarState = remember { HmTitleBarState() }
+
+/**
  * HarmonyOS navigation title bar.
  *
- * Geometry from `hmos_hds_navigation_pattern`: a 56vp row holding the back button and 40vp
- * menu buttons (8vp apart, 16vp from the edge), plus, in [HmTitleMode.Full], a second 56vp row
- * with the 30fp bold title (`full_titlebar_height` 112vp, `title_primary_size` 30fp,
- * `title_primary_weight` 6). Mini mode uses a 26fp bold title in the single row.
+ * Geometry from `hmos_hds_navigation_pattern`: a 56vp row holding the back button and 40vp menu buttons
+ * (8vp apart, 16vp from the edge), plus, in [HmTitleMode.Full] and expanded [HmTitleMode.Free], a second
+ * 56vp row with the 30fp bold title (`full_titlebar_height` 112vp). [HmTitleMode.Mini] and collapsed Free
+ * show a 26fp bold title in the single row (measured). In Free mode the title scales from 30 to 26fp and
+ * slides up as [state] collapses, and the bar shrinks from 112 to 56vp.
  *
- * As in ArkUI's default, the title does not collapse; content scrolls beneath it.
+ * At most three menu buttons are shown: with more [menus], the first two stay and a "more" button
+ * (`dot_grid_2x2`) opens the rest in a menu aligned to its end, as ArkUI Navigation does.
  */
 @Composable
 fun HmTitleBar(
@@ -72,51 +141,56 @@ fun HmTitleBar(
     onBack: (() -> Unit)? = null,
     menus: List<HmTitleBarMenu> = emptyList(),
     backdrop: HmBackdropState? = null,
+    state: HmTitleBarState? = null,
+    /** Icon of the [onBack] button; [HmEditableTitleBar] uses [HmIcon.Close]. */
+    backIcon: HmIcon = HmIcon.Back,
 ) {
     val colors = HmTheme.colors
     val density = LocalDensity.current
-    Column(modifier.fillMaxWidth()) {
+    val rowHeight = 56.dp
+    if (state != null) SideEffect { state.rangePx = with(density) { rowHeight.toPx() } }
+    val fraction = when (mode) {
+        HmTitleMode.Mini -> 1f
+        HmTitleMode.Full -> 0f
+        HmTitleMode.Free -> state?.collapsedFraction ?: 0f
+    }
+    val titleStyle = HmTheme.typography.body.copy(fontSize = with(density) { 30.dp.toSp() }, fontWeight = FontWeight.Bold)
+    val shown = if (menus.size > 3) menus.take(2) else menus
+    val overflow = if (menus.size > 3) menus.drop(2) else emptyList()
+    val menuCount = shown.size + if (overflow.isEmpty()) 0 else 1
+    val menusWidth = if (menuCount == 0) 0.dp else 40.dp * menuCount + 8.dp * (menuCount - 1) + 8.dp
+    val titleStart = lerp(16.dp, if (onBack != null) 64.dp else 16.dp, fraction)
+    val height = rowHeight + rowHeight * (1f - fraction)
+    BoxWithConstraints(modifier.fillMaxWidth().height(height)) {
         Row(
-            Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 16.dp),
+            Modifier.fillMaxWidth().height(rowHeight).padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (onBack != null) {
-                HmTitleBarButton(HmIcon.Back, "Back", onBack, backdrop = backdrop)
-                Spacer(Modifier.width(8.dp))
-            }
-            if (mode == HmTitleMode.Mini) {
-                HmText(
-                    title,
-                    Modifier.weight(1f),
-                    style = HmTheme.typography.body.copy(
-                        // HarmonyOS 7 draws the Mini title at 26fp (measured), not the 20fp
-                        // `navigation_mini_title_font_size` token.
-                        fontSize = with(density) { 26.dp.toSp() },
-                        fontWeight = FontWeight.Bold,
-                    ),
-                    color = colors.text,
-                    maxLines = 1,
-                )
-            } else {
-                Spacer(Modifier.weight(1f))
-            }
-            menus.forEachIndexed { index, menu ->
+            if (onBack != null) HmTitleBarButton(backIcon, if (backIcon == HmIcon.Close) "Cancel" else "Back", onBack, backdrop = backdrop)
+            Spacer(Modifier.weight(1f))
+            shown.forEachIndexed { index, menu ->
                 if (index > 0) Spacer(Modifier.width(8.dp))
                 HmTitleBarButton(menu.icon, menu.label, menu.onClick, backdrop = backdrop)
             }
-        }
-        if (mode == HmTitleMode.Full) {
-            Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
-                HmText(
-                    title,
-                    style = HmTheme.typography.body.copy(
-                        fontSize = with(density) { 30.dp.toSp() },
-                        fontWeight = FontWeight.Bold,
-                    ),
-                    color = colors.text,
-                    maxLines = 1,
-                )
+            if (overflow.isNotEmpty()) {
+                if (shown.isNotEmpty()) Spacer(Modifier.width(8.dp))
+                var open by remember { mutableStateOf(false) }
+                Box {
+                    HmTitleBarButton(HmIcon.More, "More", { open = true }, backdrop = backdrop)
+                    HmDropdownMenu(open, { open = false }, overflow.map { HmMenuItem(it.label, it.onClick, icon = it.icon) })
+                }
             }
+        }
+        // The title: 30fp scaled to 26fp (scale 0.867) as it moves from the second row into the first.
+        val scale = lerp(1f, 26f / 30f, fraction)
+        val endReserve = menusWidth * fraction + 16.dp
+        Box(
+            Modifier.offset(x = titleStart, y = rowHeight * (1f - fraction)).height(rowHeight)
+                .width((maxWidth - titleStart - endReserve).coerceAtLeast(0.dp) / scale)
+                .graphicsLayer { scaleX = scale; scaleY = scale; transformOrigin = TransformOrigin(0f, 0.5f) },
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            HmText(title, style = titleStyle, color = colors.text, maxLines = 1)
         }
     }
 }
@@ -254,12 +328,18 @@ fun HmBottomTabs(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     maskColor: Color = HmTheme.colors.background,
+    edgeToEdge: Boolean = true,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val backdrop = rememberHmBackdrop()
     val insets = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
-    val clearance = HmBottomTabsDefaults.BarHeight + HmBottomTabsDefaults.BarBottomMargin
-    Box(modifier.windowInsetsPadding(insets)) {
+    val navBar = with(LocalDensity.current) { insets.getBottom(this).toDp() }
+    // Edge to edge (the Android default): content and the fade mask run under the system navigation bar and
+    // the floating bar sits above it. Without it, as ArkUI Tabs do on HarmonyOS, everything stops above the
+    // navigation area and the window background shows there.
+    val bottom = if (edgeToEdge) navBar else 0.dp
+    val clearance = HmBottomTabsDefaults.BarHeight + HmBottomTabsDefaults.BarBottomMargin + bottom
+    Box(if (edgeToEdge) modifier else modifier.windowInsetsPadding(insets)) {
         Box(Modifier.fillMaxSize().hmBackdrop(backdrop)) {
             content(PaddingValues(bottom = clearance))
             val mask = remember(maskColor) {
@@ -273,15 +353,80 @@ fun HmBottomTabs(
             }
             Box(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                    .height(HmBottomTabsDefaults.MaskHeight).background(mask),
+                    .height(HmBottomTabsDefaults.MaskHeight + bottom).background(mask),
             )
         }
         HmFloatingTabBar(
             items,
             selectedIndex,
             onSelect,
-            Modifier.align(Alignment.BottomCenter).padding(bottom = HmBottomTabsDefaults.BarBottomMargin),
+            Modifier.align(Alignment.BottomCenter).padding(bottom = HmBottomTabsDefaults.BarBottomMargin + bottom),
             backdrop = backdrop,
+        )
+    }
+}
+
+/** Start button of [HmEditableTitleBar] (ArkUI `EditableLeftIconType`). */
+enum class HmEditableIcon { Cancel, Back }
+
+/**
+ * ArkUI `EditableTitleBar`, the title bar of edit pages. Measured on HarmonyOS 7: a 56vp row with a
+ * 40vp cancel (xmark) or back (chevron) button on a `comp_background_tertiary` circle 16vp from the
+ * start, the 20fp bold title 64vp from the start, and, with [onSave], a checkmark save button at
+ * the end after any [menus] (40vp buttons, 8vp apart, 16vp from the end).
+ */
+@Composable
+fun HmEditableTitleBar(
+    title: String,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
+    onSave: (() -> Unit)? = null,
+    icon: HmEditableIcon = HmEditableIcon.Cancel,
+    menus: List<HmTitleBarMenu> = emptyList(),
+) {
+    val colors = HmTheme.colors
+    val density = LocalDensity.current
+    val all = if (onSave != null) menus + HmTitleBarMenu(HmIcon.Check, "Save", onSave) else menus
+    Row(
+        modifier.fillMaxWidth().height(56.dp).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Measured: the xmark ink spans 18vp and the chevron 16.7vp tall, larger than the 24vp menu glyphs.
+        if (icon == HmEditableIcon.Cancel) EditableButton(HmIcon.Close, "Cancel", onCancel, size = 27.dp)
+        else EditableButton(HmIcon.Chevron, "Back", onCancel, mirrored = true, size = 30.75.dp, shift = (-1.33).dp)
+        HmText(
+            title,
+            Modifier.weight(1f).padding(start = 8.dp, end = 8.dp),
+            style = HmTheme.typography.body.copy(fontSize = with(density) { 20.dp.toSp() }, fontWeight = FontWeight.Bold),
+            color = colors.text,
+            maxLines = 1,
+        )
+        all.forEachIndexed { index, menu ->
+            if (index > 0) Spacer(Modifier.width(8.dp))
+            EditableButton(menu.icon, menu.label, menu.onClick)
+        }
+    }
+}
+
+@Composable
+private fun EditableButton(
+    icon: HmIcon,
+    description: String,
+    onClick: () -> Unit,
+    mirrored: Boolean = false,
+    size: Dp = 24.dp,
+    shift: Dp = 0.dp,
+) {
+    val tertiary = if (HmTheme.dark) Color(0x19FFFFFF) else Color(0x0C182431)
+    Box(
+        Modifier.size(40.dp).clip(CircleShape).background(tertiary).clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        // HmIcon already mirrors the chevron in RTL; flipping it again yields the back direction.
+        HmIcon(
+            icon, description,
+            Modifier.offset(x = shift).graphicsLayer { if (mirrored) scaleX = -1f },
+            size = size, tint = HmTheme.colors.text,
         )
     }
 }

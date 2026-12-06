@@ -5,6 +5,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -85,6 +86,7 @@ fun HmTheme(
         LocalTypography provides typography,
         LocalHmIcons provides icons,
         LocalOverscrollFactory provides HmOverscroll.Factory,
+        LocalIndication provides HmIndication(dark),
     ) {
         HmOverlayRoot(content)
     }

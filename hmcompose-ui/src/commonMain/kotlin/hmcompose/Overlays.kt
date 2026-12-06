@@ -176,8 +176,24 @@ fun HmAlertDialog(
     buttons: List<HmDialogButton> = emptyList(),
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
+    DialogHost(visible, onDismissRequest) { modifier ->
+        DialogCard(modifier, title, message, buttons, onDismissRequest, content)
+    }
+}
+
+/** Mask, motion, and back handling shared by every centered dialog. */
+@Composable
+internal fun DialogHost(
+    visible: Boolean,
+    onDismissRequest: () -> Unit,
+    dismissOnMask: Boolean = true,
+    card: @Composable (Modifier) -> Unit,
+) {
     // The system back gesture dismisses the dialog, as with ArkUI's dialogs.
     HmBackHandler(enabled = visible, onBack = onDismissRequest)
+    // Like ArkUI, a dialog takes focus: the text field below loses it and the keyboard closes.
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    LaunchedEffect(visible) { if (visible) focus.clearFocus() }
     OverlayLifetime(visible) { shown, onExited ->
         val scale = remember { Animatable(DialogEnterScale) }
         val alpha = remember { Animatable(0f) }
@@ -201,8 +217,8 @@ fun HmAlertDialog(
             }
         }
         Box(Modifier.fillMaxSize()) {
-            Scrim(mask.value, onDismissRequest)
-            DialogCard(
+            Scrim(mask.value, if (dismissOnMask) onDismissRequest else null)
+            card(
                 Modifier.align(Alignment.Center).graphicsLayer {
                     this.alpha = alpha.value
                     scaleX = scale.value
@@ -211,7 +227,6 @@ fun HmAlertDialog(
                     // closing shrinks about the center.
                     transformOrigin = if (exiting) TransformOrigin.Center else TransformOrigin(0.5f, 1.1f)
                 },
-                title, message, buttons, onDismissRequest, content,
             )
         }
     }
@@ -239,13 +254,19 @@ private fun OverlayLifetime(visible: Boolean, content: @Composable (shown: Boole
 }
 
 @Composable
-private fun DialogCard(
+internal fun DialogCard(
     modifier: Modifier,
     title: String?,
     message: String?,
     buttons: List<HmDialogButton>,
     onDismissRequest: () -> Unit,
     content: (@Composable ColumnScope.() -> Unit)?,
+    titleBaseline: Dp = 35.3.dp,
+    messageBaseline: Dp = 71.3.dp,
+    /** With [content], the button baseline sits this far below the content instead. */
+    buttonsBelowContent: Dp? = null,
+    trailing: Dp = 30.dp,
+    messageWeight: FontWeight? = null,
 ) {
     val colors = HmTheme.colors
     val dark = HmTheme.dark
@@ -270,7 +291,7 @@ private fun DialogCard(
         if (title != null) {
             HmText(
                 title,
-                Modifier.fillMaxWidth().baseline(35.3.dp),
+                Modifier.fillMaxWidth().baseline(titleBaseline),
                 style = HmTheme.typography.body.copy(
                     fontSize = with(density) { 20.dp.toSp() },
                     fontWeight = FontWeight.Bold,
@@ -284,9 +305,11 @@ private fun DialogCard(
             var singleLine by remember(message) { mutableStateOf(true) }
             androidx.compose.foundation.text.BasicText(
                 message,
-                Modifier.fillMaxWidth().baseline(if (title != null) 71.3.dp else 35.3.dp),
+                // Measured: without a title the message baseline sits 38.67vp down, the buttons' 76vp, with 30.67vp below.
+                Modifier.fillMaxWidth().baseline(if (title != null) messageBaseline else 38.67.dp),
                 style = HmTheme.typography.body.copy(
                     color = colors.text,
+                    fontWeight = messageWeight,
                     fontFamily = HmTheme.typography.fontFamily,
                     textAlign = if (singleLine) TextAlign.Center else TextAlign.Start,
                 ),
@@ -318,7 +341,10 @@ private fun DialogCard(
                     ) {
                         HmText(
                             button.text,
-                            Modifier.baselineSlot(108.7.dp - last, trailing = 30.dp),
+                            Modifier.baselineSlot(
+                                buttonsBelowContent ?: ((if (title == null && message != null) 76.dp else 108.7.dp) - last),
+                                trailing = if (title == null && message != null) 30.67.dp else trailing,
+                            ),
                             style = HmTheme.typography.body.copy(fontWeight = FontWeight.Medium),
                             color = if (button.destructive) colors.danger else colors.brand,
                             maxLines = 1,
@@ -336,7 +362,7 @@ private fun DialogCard(
  * Places the first baseline [distance] below the top and ends the layout [trailing] below the last
  * baseline, ignoring the font's ascent/descent (ArkUI dialog content is laid out on fixed baselines).
  */
-private fun Modifier.baselineSlot(distance: Dp, trailing: Dp = 0.dp): Modifier = layout { measurable, constraints ->
+internal fun Modifier.baselineSlot(distance: Dp, trailing: Dp = 0.dp): Modifier = layout { measurable, constraints ->
     val placeable = measurable.measure(constraints.copy(minHeight = 0))
     val first = placeable[FirstBaseline].takeIf { it != AlignmentLine.Unspecified } ?: placeable.height
     val lastLine = placeable[LastBaseline].takeIf { it != AlignmentLine.Unspecified } ?: first

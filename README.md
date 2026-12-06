@@ -57,25 +57,25 @@ HmTheme {
 | --- | --- |
 | Foundation | `HmTheme`, `HmText`, `HmIcon`, `HmDivider`, `HmCard`, `HmBadge`, `HmBadgedBox` |
 | Buttons and selection | `HmButton`, `HmIconButton`, `HmToggleButton`, `HmCheckbox`, `HmRadioButton`, `HmSwitch`, `HmChip`, `HmProgressButton`, `HmSegmentButton`, `HmRating`, `HmCounter` |
-| Input | `HmTextField` (TextInput, TextArea, Search), `HmSelect`, `HmSlider` (OutSet, InSet, steps), `HmTextPicker`, `HmTimePicker`, `HmDatePicker` |
-| Lists | `HmListGroup`, `HmListItem`, `HmSubHeader`, `HmAlphabetIndexer` |
-| Navigation | `HmTitleBar`, `HmTitleBarButton`, `HmBottomTabs`, `HmFloatingTabBar`, `HmTabBar`, `HmTabs`, `HmSwiper`, `HmStepper` |
+| Input | `HmTextField` (TextInput, TextArea, Search, password, error, counter), `HmSelect`, `HmSlider` (OutSet, InSet, steps), `HmTextPicker`, `HmTimePicker`, `HmDatePicker` |
+| Lists | `HmListGroup`, `HmListItem`, `HmSubHeader`, `HmAlphabetIndexer`, `HmSwipeActionItem`, `Modifier.hmScrollbar` |
+| Navigation | `HmTitleBar` (Full, Mini, collapsing Free), `HmEditableTitleBar`, `HmTitleBarButton`, `HmToolBar`, `HmBottomTabs`, `HmFloatingTabBar`, `HmTabBar`, `HmTabs`, `HmSwiper`, `HmStepper` |
 | Feedback | `HmProgress` (linear, ring, eclipse, capsule), `HmLoadingProgress`, `HmRefresh`, `HmToastHost` |
 | Charts | `HmGauge`, `HmDataPanel` |
 | Text and gestures | `HmHyperlink`, `HmMarquee`, `HmPatternLock` |
-| Overlays | `HmAlertDialog`, `HmBottomSheet`, `HmDropdownMenu`, `HmPopupTip`, `HmOverlay` |
+| Overlays | `HmAlertDialog`, `HmSelectDialog`, `HmConfirmDialog`, `HmLoadingDialog`, `HmBottomSheet`, `HmDropdownMenu`, `HmPopupTip`, `HmOverlay` |
 | Glass and motion | `HmGlass`, `Modifier.hmBackdrop`, `HmOverscroll`, `HmScrollDefaults`, `HmSymbolEffects` |
 
 ### Sample app
 
-The sample app follows the layout of the miuix sample: a floating glass tab bar over four pages (Home, Icons, Colors, Settings), each with a large title, and pages that slide in on top of them.
+The sample app follows the layout of the miuix sample: a floating glass tab bar over four pages (Home, Icons, Colors, Settings), each with a large title that collapses into the top row as the page scrolls (ArkUI's default Free mode), and pages that slide in on top of them. Content runs edge to edge under the transparent Android navigation bar.
 
-- **Home** shows every component family in sections: buttons, selection, chips and segments, input, progress, pickers (in bottom sheets), overlays, and paging. "More pages" opens pull to refresh, charts, the pattern lock, a contact list with an alphabet indexer, text styles, and About.
+- **Home** has a search field that filters the sections, and shows every component family in them: buttons, selection, chips and segments, input (including password, error, and counter fields), progress, pickers (in bottom sheets), overlays (alert, select, confirm, and loading dialogs, a sheet, a toast, a menu, and a popup tip), and paging. "More pages" opens an inbox (swipe actions, scroll bar, and toolbar), an edit page (editable title bar, form, and a discard-changes dialog), pull to refresh, charts, the pattern lock, a contact list with an alphabet indexer, text styles, and About.
 - **Icons** shows every `HmIcon` in the selected pack (HarmonyOS Symbol, Solar, or MingCute).
 - **Colors** lists the theme's color roles with their values in the current mode.
 - **Settings** switches between system, light, and dark themes and selects the icon pack.
 
-On Android the system back gesture closes dialogs and sheets first, then pops the pushed page.
+On Android the system back gesture closes dialogs and sheets first, then pops the pushed page. The title bar's More button (four dots) only ever opens a menu of the actions that don't fit.
 
 The [component reference](docs/Components.md) lists every parameter with examples. The [guide](docs/Guide.md) covers theming, icons, glass, scrolling, and overlays.
 

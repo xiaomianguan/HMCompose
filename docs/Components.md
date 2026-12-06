@@ -30,7 +30,7 @@ fun HmTheme(
 )
 ```
 
-Provides colors, typography, icons, HarmonyOS overscroll, and the overlay host. See the [guide](Guide.md#theme).
+Provides colors, typography, icons, HarmonyOS overscroll, the overlay host, and `HmIndication` as `LocalIndication`: a #19000000 press tint (#0C000000 on hover, no focus tint), so any `clickable` gets the HarmonyOS press effect. See the [guide](Guide.md#theme).
 
 ### HmText
 
@@ -48,7 +48,11 @@ fun HmIcon(icon: HmIcon, description: String?, modifier: Modifier = Modifier,
     tint: Color = HmTheme.colors.secondaryText, size: Dp = 24.dp)
 ```
 
-Draws a semantic icon with the current `HmIconSet` (HM Symbol by default). Back and chevron icons mirror in right-to-left layouts.
+Draws a semantic icon with the current `HmIconSet` (HM Symbol by default). Back, forward, and chevron icons mirror in right-to-left layouts. Every preset (HM Symbol, Solar Linear, MingCute regular) covers all entries:
+
+Chevron, Add, Close, Search, Check, Back, Forward, Home, Favorites, More, Bell, Settings, DropDown, Profile, Edit, Delete, Share, Copy, Download, Upload, Refresh, Filter, Calendar, Clock, Camera, Image, Mail, Phone, Message, Location, Star, Lock, Unlock, Visible, Hidden, Info, Warning, Help, Link, Send, Mic, Play, Pause, Music, Video, Folder, Document, Cloud, Wifi, Bluetooth, Sun, Moon, Cart, Bookmark, Minus, ThumbUp, Scan, Grid, List, Menu, Palette.
+
+`More` is HarmonyOS's `dot_grid_2x2`. As with Material's three dots, use it only for a button that opens a menu.
 
 ### HmDivider
 
@@ -187,10 +191,15 @@ ArkUI `Counter`: 100×32vp with a 1vp border and 4vp radius; 32vp "-" and "+" bu
 
 ```kotlin
 fun HmTextField(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier,
-    placeholder: String = "", enabled: Boolean = true, singleLine: Boolean = true, search: Boolean = false)
+    placeholder: String = "", enabled: Boolean = true, singleLine: Boolean = true, search: Boolean = false,
+    password: Boolean = false, error: String? = null, maxLength: Int? = null, showCounter: Boolean = false)
 ```
 
-ArkUI `TextInput` (single line), `TextArea` (`singleLine = false`, give it a height), and `Search` (`search = true`). Fields are 40vp tall with a 20vp radius, a #0C000000 fill, 16×8vp padding, 16fp text, and a `font_secondary` placeholder. Search occupies 56vp with the 40vp field centered and a 16vp search icon 12vp from the start.
+ArkUI `TextInput` (single line), `TextArea` (`singleLine = false`, give it a height), and `Search` (`search = true`). Fields are 40vp tall with a 20vp radius, a #0C000000 fill, 16×8vp padding, 16fp text, and a `font_secondary` placeholder. Search occupies 56vp with the 40vp field centered and a 16vp search icon 12vp from the start. Once it has text, a 16vp xmark clear button appears, centered 20vp from the end.
+
+- `password` (`InputType.Password`) masks the text with dots on a 16vp pitch and adds a 24vp eye toggle 8vp from the end.
+- `error` (`showError`) shows 12fp `warning` text 16vp in from the edges, 8vp below the field, with 8vp below the text.
+- `maxLength` limits the input. With `showCounter`, a 10fp "5/20" counter is right-aligned under the field.
 
 ### HmSelect
 
@@ -210,7 +219,7 @@ fun HmSlider(value: Float, onValueChange: (Float) -> Unit, modifier: Modifier = 
     steps: Int = 0, showSteps: Boolean = false, style: HmSliderStyle = HmSliderStyle.OutSet)
 ```
 
-ArkUI `Slider`. `value` is 0–1; with `steps` > 0 it snaps to `steps` equal intervals, and `showSteps` draws 4vp track-colored dots on the empty part of the track. `OutSet`: a 16vp white block that travels 12vp inside the edges, on a 4vp track whose round caps reach 2vp past that travel. `InSet`: a 20vp track inset 6vp, with a 12vp block travelling 10vp inside its ends and the brand fill running to the block plus 10vp.
+ArkUI `Slider`. `value` is 0–1; with `steps` > 0 it snaps to `steps` equal intervals, and `showSteps` draws 4vp track-colored dots on the empty part of the track. `OutSet`: a 16vp white block that travels 12vp inside the edges, on a 4vp track whose round caps reach 2vp past that travel. `InSet`: a 20vp track inset 6vp, with a 12vp block traveling 10vp inside its ends and the brand fill running to the block plus 10vp.
 
 ## Pickers
 
@@ -287,19 +296,77 @@ fun HmSubHeader(title: String, modifier: Modifier = Modifier, action: String? = 
 
 ArkUI advanced `SubHeader`: a 56vp section header with an 18fp bold title and an optional text-and-arrow action.
 
+### HmSwipeActionItem
+
+```kotlin
+data class HmSwipeAction(val label: String, val onClick: () -> Unit, val color: Color? = null)
+
+fun HmSwipeActionItem(actions: List<HmSwipeAction>, modifier: Modifier = Modifier, content: @Composable () -> Unit)
+```
+
+ArkUI `ListItem.swipeAction({ end })`. Swiping toward the start reveals 80vp action cells attached to the item's end (`warning` red by default, white 16fp labels). The item follows the finger 1:1. On release it springs open or closed, whichever is nearer, settling in about 380ms. Tapping an action closes the item.
+
+### Modifier.hmScrollbar
+
+```kotlin
+fun Modifier.hmScrollbar(state: LazyListState): Modifier
+fun Modifier.hmScrollbar(state: ScrollState): Modifier
+```
+
+ArkUI's default `scrollBar(BarState.Auto)`, which every ArkUI List and Scroll shows:
+
+- The thumb is 4vp wide, 4vp from the end edge, black at 40% (white in dark mode), with an 8vp track inset and a 48vp minimum length.
+- It fades in over 100ms while scrolling, stays for 2s after scrolling stops, and fades out over 250ms.
+- A scrollable list also flashes it once when it first appears.
+
 ## Navigation
 
 ### HmTitleBar
 
 ```kotlin
-enum class HmTitleMode { Full, Mini }
+enum class HmTitleMode { Full, Mini, Free }
 data class HmTitleBarMenu(val icon: HmIcon, val label: String, val onClick: () -> Unit)
 
 fun HmTitleBar(title: String, modifier: Modifier = Modifier, mode: HmTitleMode = HmTitleMode.Full,
-    onBack: (() -> Unit)? = null, menus: List<HmTitleBarMenu> = emptyList(), backdrop: HmBackdropState? = null)
+    onBack: (() -> Unit)? = null, menus: List<HmTitleBarMenu> = emptyList(), backdrop: HmBackdropState? = null,
+    state: HmTitleBarState? = null, backIcon: HmIcon = HmIcon.Back)
+
+fun rememberHmTitleBarState(): HmTitleBarState  // collapsedFraction, nestedScrollConnection
 ```
 
-ArkUI `Navigation` title. `Full` is 112vp with a 30fp bold title under a 56vp row of 40vp menu buttons; `Mini` is a single 56vp row with a 26fp title (HarmonyOS 7 draws it larger than the 20fp token). As in ArkUI, the title does not collapse on scroll.
+ArkUI `Navigation` title.
+
+- `Full` is 112vp: a 30fp bold title under a 56vp row of 40vp menu buttons.
+- `Mini` is a single 56vp row with a 26fp title. HarmonyOS 7 draws it larger than the 20fp token.
+- `Free` is ArkUI's default mode, the one real HarmonyOS apps use. It starts as `Full` and collapses into the menu row as the content scrolls. Pass a `state` and add `Modifier.nestedScroll(state.nestedScrollConnection)` to the scrolling content.
+  - The bar shrinks from 112 to 56vp, and the title scales from 30 to 26fp while it slides up, following the scroll 1:1.
+  - A partial collapse settles to the nearer state when scrolling stops.
+
+With more than three `menus`, the bar shows the first two plus a More button (`dot_grid_2x2`). The More button opens the rest in a menu aligned to its end, as ArkUI Navigation does.
+
+```kotlin
+val titleBar = rememberHmTitleBarState()
+Column {
+    HmTitleBar("Settings", mode = HmTitleMode.Free, menus = menus, state = titleBar)
+    LazyColumn(Modifier.nestedScroll(titleBar.nestedScrollConnection)) { /* ... */ }
+}
+```
+
+### HmEditableTitleBar
+
+```kotlin
+enum class HmEditableIcon { Cancel, Back }
+
+fun HmEditableTitleBar(title: String, onCancel: () -> Unit, modifier: Modifier = Modifier,
+    onSave: (() -> Unit)? = null, icon: HmEditableIcon = HmEditableIcon.Cancel,
+    menus: List<HmTitleBarMenu> = emptyList())
+```
+
+ArkUI advanced component `EditableTitleBar`, the title bar of edit pages. It is a 56vp row:
+
+- a 40vp xmark (or chevron) button on a `comp_background_tertiary` circle;
+- a 20fp bold title 64vp from the start;
+- with `onSave`, a checkmark save button at the end, after any `menus`.
 
 ### HmTitleBarButton
 
@@ -320,7 +387,26 @@ fun HmBottomTabs(items: List<HmNavigationItem>, selectedIndex: Int, onSelect: (I
     content: @Composable (PaddingValues) -> Unit)
 ```
 
-ArkUI `Tabs` with `BarPosition.End`, `barOverlap(true)`, and `barFloatingStyle` with `ImmersiveMaterial`. The content is recorded as the bar's glass backdrop and fades into `maskColor` behind the bar; `content` receives padding that clears the bar.
+ArkUI `Tabs` with `BarPosition.End`, `barOverlap(true)`, and `barFloatingStyle` with `ImmersiveMaterial`. The content is recorded as the bar's glass backdrop and fades into `maskColor` behind the bar. `content` receives padding that clears the bar.
+
+With `edgeToEdge = true` (the default), content runs under the transparent Android navigation bar, and the bar floats above the bar's inset. Call `enableEdgeToEdge()` in the activity. `false` keeps everything above the inset.
+
+### HmToolBar
+
+```kotlin
+data class HmToolBarItem(val icon: HmIcon, val label: String, val onClick: () -> Unit, val enabled: Boolean = true)
+
+fun HmToolBar(items: List<HmToolBarItem>, modifier: Modifier = Modifier)
+```
+
+ArkUI advanced component `ToolBar`, the bottom action bar of content pages:
+
+- 56vp tall, under a 1px divider, with 24vp side padding.
+- Items share the width equally. Each is a 24vp icon over a 10fp medium label, 10vp below the divider.
+- Disabled items are drawn at 40%.
+- With more than five items, the first four stay and a More item opens the rest in a menu.
+
+Place it above the navigation-bar inset.
 
 ### HmFloatingTabBar
 
@@ -449,7 +535,39 @@ fun HmAlertDialog(visible: Boolean, onDismissRequest: () -> Unit, title: String?
     buttons: List<HmDialogButton> = emptyList(), content: (@Composable ColumnScope.() -> Unit)? = null)
 ```
 
-ArkUI `showAlertDialog`: a 32vp-radius card 16vp from the screen edges over a #33000000 mask. Text sits on fixed baselines; a single-line message is centered. It opens from 0.4× on a spring that overshoots slightly, growing from just below the card, and closes by shrinking and fading. Tapping a button calls its action and then `onDismissRequest`.
+ArkUI `showAlertDialog`: a 32vp-radius card 16vp from the screen edges over a #33000000 mask.
+
+- Text sits on fixed baselines, and a single-line message is centered. A dialog with only a message has its own measured layout.
+- It opens from 0.4× on a spring that overshoots slightly, growing from just below the card. It closes by shrinking and fading.
+- Tapping a button calls its action and then `onDismissRequest`.
+- The system back gesture also dismisses it.
+- Opening it clears focus, so a text field underneath hides the keyboard.
+
+### HmSelectDialog
+
+```kotlin
+fun HmSelectDialog(visible: Boolean, onDismissRequest: () -> Unit, title: String, options: List<String>,
+    selectedIndex: Int, onSelect: (Int) -> Unit, cancelText: String = "Cancel")
+```
+
+ArkUI advanced component `SelectDialog`: a title over single-choice rows (48vp, 16fp medium, 1px dividers) and a Cancel button. As on HarmonyOS 7, only the chosen row shows its radio, a filled 20vp check circle. Choosing a row calls `onSelect` and closes the dialog.
+
+### HmConfirmDialog
+
+```kotlin
+fun HmConfirmDialog(visible: Boolean, onDismissRequest: () -> Unit, title: String, message: String,
+    checkLabel: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit, buttons: List<HmDialogButton>)
+```
+
+ArkUI advanced component `ConfirmDialog`: an alert dialog with a "don't ask again" checkbox (a 20vp circle and a 14fp medium label) under its 16fp medium message.
+
+### HmLoadingDialog
+
+```kotlin
+fun HmLoadingDialog(visible: Boolean, message: String, onDismissRequest: () -> Unit = {})
+```
+
+ArkUI advanced component `LoadingDialog`: a 96vp card with a 16fp message and a 40vp `HmLoadingProgress` at its end. Tapping the mask does not dismiss it. The back gesture calls `onDismissRequest`.
 
 ### HmBottomSheet
 
@@ -465,13 +583,18 @@ ArkUI `bindSheet`: 60% (`Medium`) or 90% (`Large`) of the window, 32vp top corne
 ### HmDropdownMenu
 
 ```kotlin
-data class HmMenuItem(val text: String, val onClick: () -> Unit, val enabled: Boolean = true)
+data class HmMenuItem(val text: String, val onClick: () -> Unit, val enabled: Boolean = true, val icon: HmIcon? = null)
 
 fun HmDropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, items: List<HmMenuItem>,
     modifier: Modifier = Modifier, selectedIndex: Int = -1)
 ```
 
-ArkUI `Menu` / `bindMenu`. Place it in a `Box` with its anchor. It opens 8vp below the anchor, start-aligned, at least 144vp wide, with a 20vp radius and 48vp items, growing from the anchor corner on ArkUI's menu spring.
+ArkUI `Menu` / `bindMenu`. Place it in a `Box` with its anchor.
+
+- It opens 8vp below the anchor, start-aligned, at least 144vp wide, with a 20vp radius and 48vp items.
+- It grows from the anchor corner on ArkUI's menu spring.
+- When it doesn't fit start-aligned (for example, under a button at the end edge), it aligns to the anchor's end and grows from that corner instead.
+- An item `icon` is drawn at 24vp, 8vp before the text.
 
 ### HmPopupTip
 

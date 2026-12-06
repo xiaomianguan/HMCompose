@@ -38,25 +38,20 @@ import hmcompose.*
 internal fun HomePage(padding: PaddingValues) {
     val navigator = LocalNavigator.current
     val toast = LocalToast.current
-    var menuOpen by rememberSaveable { mutableStateOf(false) }
-    TabPage(
-        "HMCompose",
-        padding,
-        menus = listOf(
-            HmTitleBarMenu(HmIcon.Search, "Search") { toast.show("Search is not part of the sample") },
-            HmTitleBarMenu(HmIcon.More, "More") { navigator.push(Route.About) },
-        ),
-    ) {
-        section("Buttons") { ButtonsCard() }
-        section("Selection") { SelectionCard() }
-        section("Chips and segments") { ChipsCard() }
-        section("Input") { InputCard() }
-        section("Progress") { ProgressCard() }
-        section("Pickers") { PickersCard() }
-        section("Overlays") { OverlaysCard() }
-        section("Paging") { PagingCard() }
-        section("More pages") {
+    var query by rememberSaveable { mutableStateOf("") }
+    val sections = listOf(
+        GallerySection("Buttons", "button toggle progress download") { ButtonsCard() },
+        GallerySection("Selection", "switch checkbox radio list") { SelectionCard() },
+        GallerySection("Chips and segments", "chip segment tab capsule") { ChipsCard() },
+        GallerySection("Input", "search text field password error area select counter slider rating") { InputCard() },
+        GallerySection("Progress", "progress ring loading spinner capsule eclipse") { ProgressCard() },
+        GallerySection("Pickers", "time date text picker sheet") { PickersCard() },
+        GallerySection("Overlays", "dialog select confirm loading sheet toast menu popup tip") { OverlaysCard() },
+        GallerySection("Paging", "tabs swiper stepper") { PagingCard() },
+        GallerySection("More pages", "refresh charts gauge data panel pattern lock indexer contacts text styles about inbox swipe toolbar scrollbar edit profile") {
             HmListGroup {
+                HmListItem("Inbox", subtitle = "Swipe actions, scroll bar, and toolbar", onClick = { navigator.push(Route.Inbox) })
+                HmListItem("Edit profile", subtitle = "Editable title bar and form fields", onClick = { navigator.push(Route.EditProfile) })
                 HmListItem("Pull to refresh", subtitle = "Refresh with the HarmonyOS spinner", onClick = { navigator.push(Route.Refresh) })
                 HmListItem("Charts", subtitle = "Gauge and DataPanel", onClick = { navigator.push(Route.Charts) })
                 HmListItem("Pattern lock", onClick = { navigator.push(Route.PatternLock) })
@@ -64,9 +59,36 @@ internal fun HomePage(padding: PaddingValues) {
                 HmListItem("Text styles", onClick = { navigator.push(Route.TextStyles) })
                 HmListItem("About", onClick = { navigator.push(Route.About) })
             }
+        },
+    )
+    val words = query.trim().lowercase().split(" ").filter { it.isNotEmpty() }
+    val shown = sections.filter { section -> words.all { it in section.title.lowercase() || it in section.keywords } }
+    TabPage(
+        "HMCompose",
+        padding,
+        // More than three actions: ArkUI keeps two and moves the rest behind the "more" button.
+        menus = listOf(
+            HmTitleBarMenu(HmIcon.Share, "Share") { toast.show("Shared the HMCompose repository link") },
+            HmTitleBarMenu(HmIcon.Star, "Star") { toast.show("Thanks for the star") },
+            HmTitleBarMenu(HmIcon.Document, "Text styles") { navigator.push(Route.TextStyles) },
+            HmTitleBarMenu(HmIcon.Info, "About") { navigator.push(Route.About) },
+        ),
+    ) {
+        item(key = "search") {
+            HmTextField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = "Search components", search = true)
         }
+        if (shown.isEmpty()) {
+            item(key = "empty") {
+                Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) {
+                    HmText("No components match \"${query.trim()}\"", color = HmTheme.colors.secondaryText)
+                }
+            }
+        }
+        shown.forEach { section(it.title, it.content) }
     }
 }
+
+private class GallerySection(val title: String, val keywords: String, val content: @Composable () -> Unit)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -150,6 +172,8 @@ private fun InputCard() {
     var search by rememberSaveable { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf("") }
     var notes by rememberSaveable { mutableStateOf("") }
+    var password by rememberSaveable { mutableStateOf("") }
+    var nickname by rememberSaveable { mutableStateOf("Ab") }
     var city by rememberSaveable { mutableIntStateOf(0) }
     var quantity by rememberSaveable { mutableIntStateOf(1) }
     var volume by rememberSaveable { mutableFloatStateOf(0.4f) }
@@ -159,6 +183,11 @@ private fun InputCard() {
         Column(CardPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             HmTextField(search, { search = it }, Modifier.fillMaxWidth(), placeholder = "Search", search = true)
             HmTextField(name, { name = it }, Modifier.fillMaxWidth(), placeholder = "Name")
+            HmTextField(password, { password = it }, Modifier.fillMaxWidth(), placeholder = "Password", password = true)
+            HmTextField(
+                nickname, { nickname = it }, Modifier.fillMaxWidth(), placeholder = "Nickname",
+                error = if (nickname.length < 3) "At least 3 characters" else null, maxLength = 20, showCounter = true,
+            )
             HmTextField(notes, { notes = it }, Modifier.fillMaxWidth().height(80.dp), placeholder = "Notes", singleLine = false)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 HmSelect(listOf("Shanghai", "Shenzhen", "Hangzhou"), city, { city = it })
@@ -219,8 +248,20 @@ private fun OverlaysCard() {
     var sheet by rememberSaveable { mutableStateOf(false) }
     var menu by rememberSaveable { mutableStateOf(false) }
     var tip by rememberSaveable { mutableStateOf(false) }
+    var select by rememberSaveable { mutableStateOf(false) }
+    var ringtone by rememberSaveable { mutableIntStateOf(0) }
+    var confirm by rememberSaveable { mutableStateOf(false) }
+    var dontAsk by rememberSaveable { mutableStateOf(false) }
+    var loading by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(loading) {
+        if (loading) { kotlinx.coroutines.delay(2000); loading = false }
+    }
+    val ringtones = listOf("Default", "Chimes", "Ripples")
     HmListGroup {
         HmListItem("Alert dialog", onClick = { dialog = true })
+        HmListItem("Select dialog", value = ringtones[ringtone], onClick = { select = true })
+        HmListItem("Confirm dialog", onClick = { confirm = true })
+        HmListItem("Loading dialog", onClick = { loading = true })
         HmListItem("Bottom sheet", onClick = { sheet = true })
         HmListItem("Toast", onClick = { toast.show("Saved to gallery") })
         Box {
@@ -245,6 +286,13 @@ private fun OverlaysCard() {
         message = "This restores the default values.",
         buttons = listOf(HmDialogButton("Cancel", { dialog = false }), HmDialogButton("Reset", { dialog = false }, destructive = true)),
     )
+    HmSelectDialog(select, { select = false }, "Ringtone", ringtones, ringtone, { ringtone = it })
+    HmConfirmDialog(
+        confirm, { confirm = false }, "Delete file?", "This file will be permanently deleted.", "Don't ask again",
+        dontAsk, { dontAsk = it },
+        listOf(HmDialogButton("Cancel", {}), HmDialogButton("Delete", { toast.show("Deleted") }, destructive = true)),
+    )
+    HmLoadingDialog(loading, "Loading...", onDismissRequest = { loading = false })
     HmBottomSheet(sheet, { sheet = false }, title = "Share") {
         HmListGroup {
             HmListItem("Copy link", onClick = { sheet = false })

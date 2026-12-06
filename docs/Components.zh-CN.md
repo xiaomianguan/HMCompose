@@ -30,7 +30,7 @@ fun HmTheme(
 )
 ```
 
-提供颜色、字体排印、图标、HarmonyOS 越界回弹以及浮层宿主。见[使用指南](Guide.zh-CN.md#主题)。
+提供颜色、字体排印、图标、HarmonyOS 越界回弹、浮层宿主，并以 `LocalIndication` 提供 `HmIndication`：按下时叠加 #19000000（悬停 #0C000000，聚焦不着色），因此任何 `clickable` 都带有 HarmonyOS 的按压效果。见[使用指南](Guide.zh-CN.md#主题)。
 
 ### HmText
 
@@ -48,7 +48,11 @@ fun HmIcon(icon: HmIcon, description: String?, modifier: Modifier = Modifier,
     tint: Color = HmTheme.colors.secondaryText, size: Dp = 24.dp)
 ```
 
-用当前 `HmIconSet`（默认为 HM Symbol）绘制语义图标。返回与箭头图标在从右到左布局中会镜像。
+用当前 `HmIconSet`（默认为 HM Symbol）绘制语义图标。返回、前进与箭头图标在从右到左布局中会镜像。每个预设（HM Symbol、Solar Linear、MingCute regular）都覆盖全部条目：
+
+Chevron、Add、Close、Search、Check、Back、Forward、Home、Favorites、More、Bell、Settings、DropDown、Profile、Edit、Delete、Share、Copy、Download、Upload、Refresh、Filter、Calendar、Clock、Camera、Image、Mail、Phone、Message、Location、Star、Lock、Unlock、Visible、Hidden、Info、Warning、Help、Link、Send、Mic、Play、Pause、Music、Video、Folder、Document、Cloud、Wifi、Bluetooth、Sun、Moon、Cart、Bookmark、Minus、ThumbUp、Scan、Grid、List、Menu、Palette。
+
+`More` 即 HarmonyOS 的 `dot_grid_2x2`。与 Material 的三点图标一样，它只用于打开菜单的按钮。
 
 ### HmDivider
 
@@ -187,10 +191,15 @@ ArkUI `Counter`：100×32vp，1vp 边框，4vp 圆角；宽 36vp 的数值格两
 
 ```kotlin
 fun HmTextField(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier,
-    placeholder: String = "", enabled: Boolean = true, singleLine: Boolean = true, search: Boolean = false)
+    placeholder: String = "", enabled: Boolean = true, singleLine: Boolean = true, search: Boolean = false,
+    password: Boolean = false, error: String? = null, maxLength: Int? = null, showCounter: Boolean = false)
 ```
 
-对应 ArkUI `TextInput`（单行）、`TextArea`（`singleLine = false`，需要指定高度）和 `Search`（`search = true`）。输入框高 40vp，圆角 20vp，填充 #0C000000，内边距 16×8vp，16fp 文字，占位文字为 `font_secondary`。Search 占 56vp，40vp 输入框垂直居中，16vp 搜索图标距起始边 12vp。
+对应 ArkUI `TextInput`（单行）、`TextArea`（`singleLine = false`，需要指定高度）和 `Search`（`search = true`）。输入框高 40vp，圆角 20vp，填充 #0C000000，内边距 16×8vp，16fp 文字，占位文字为 `font_secondary`。Search 占 56vp，40vp 输入框垂直居中，16vp 搜索图标距起始边 12vp；有文字后显示 16vp 的 xmark 清除按钮，其中心距末端 20vp。
+
+- `password`（`InputType.Password`）用间距 16vp 的圆点遮盖文字，并在距末端 8vp 处添加 24vp 的眼睛切换按钮。
+- `error`（`showError`）在输入框下方 8vp 处显示 12fp `warning` 色文字，左右缩进 16vp，文字下方留 8vp。
+- `maxLength` 限制输入长度；开启 `showCounter` 时，输入框下方右对齐显示 10fp 的“5/20”计数。
 
 ### HmSelect
 
@@ -287,19 +296,77 @@ fun HmSubHeader(title: String, modifier: Modifier = Modifier, action: String? = 
 
 ArkUI 高级组件 `SubHeader`：56vp 分组标题，18fp 粗体标题，可选文字加箭头的操作。
 
+### HmSwipeActionItem
+
+```kotlin
+data class HmSwipeAction(val label: String, val onClick: () -> Unit, val color: Color? = null)
+
+fun HmSwipeActionItem(actions: List<HmSwipeAction>, modifier: Modifier = Modifier, content: @Composable () -> Unit)
+```
+
+ArkUI `ListItem.swipeAction({ end })`。向起始方向滑动时，在列表项末端露出 80vp 的操作单元（默认 `warning` 红色，白色 16fp 文字）。列表项 1:1 跟随手指；松手后弹到较近的展开或收起状态，约 380ms 稳定。点击操作后列表项收起。
+
+### Modifier.hmScrollbar
+
+```kotlin
+fun Modifier.hmScrollbar(state: LazyListState): Modifier
+fun Modifier.hmScrollbar(state: ScrollState): Modifier
+```
+
+ArkUI 默认的 `scrollBar(BarState.Auto)`，每个 ArkUI List 和 Scroll 都会显示：
+
+- 滑块宽 4vp，距末端 4vp，40% 黑色（深色模式为白色）；轨道两端缩进 8vp，滑块最短 48vp。
+- 滚动时 100ms 淡入，停止滚动后保持 2s，再以 250ms 淡出。
+- 可滚动的列表在首次出现时也会闪现一次。
+
 ## 导航
 
 ### HmTitleBar
 
 ```kotlin
-enum class HmTitleMode { Full, Mini }
+enum class HmTitleMode { Full, Mini, Free }
 data class HmTitleBarMenu(val icon: HmIcon, val label: String, val onClick: () -> Unit)
 
 fun HmTitleBar(title: String, modifier: Modifier = Modifier, mode: HmTitleMode = HmTitleMode.Full,
-    onBack: (() -> Unit)? = null, menus: List<HmTitleBarMenu> = emptyList(), backdrop: HmBackdropState? = null)
+    onBack: (() -> Unit)? = null, menus: List<HmTitleBarMenu> = emptyList(), backdrop: HmBackdropState? = null,
+    state: HmTitleBarState? = null, backIcon: HmIcon = HmIcon.Back)
+
+fun rememberHmTitleBarState(): HmTitleBarState  // collapsedFraction、nestedScrollConnection
 ```
 
-ArkUI `Navigation` 标题栏。`Full` 高 112vp，30fp 粗体标题位于由 40vp 菜单按钮组成的 56vp 行下方；`Mini` 为单行 56vp，标题 26fp（HarmonyOS 7 实际绘制得比 20fp 令牌更大）。与 ArkUI 一致，标题不会随滚动收起。
+ArkUI `Navigation` 标题栏。
+
+- `Full` 高 112vp，30fp 粗体标题位于由 40vp 菜单按钮组成的 56vp 行下方。
+- `Mini` 为单行 56vp，标题 26fp（HarmonyOS 7 实际绘制得比 20fp 令牌更大）。
+- `Free` 是 ArkUI 的默认模式，也是真实 HarmonyOS 应用使用的模式。它以 `Full` 形态开始，随内容滚动收进菜单行。传入 `state`，并为滚动内容添加 `Modifier.nestedScroll(state.nestedScrollConnection)`。
+  - 标题栏从 112vp 缩至 56vp，标题从 30fp 缩到 26fp 并上移，与滚动 1:1 联动。
+  - 停止滚动时，半收起的标题栏会弹到较近的状态。
+
+`menus` 超过三个时，显示前两个以及一个“更多”按钮（`dot_grid_2x2`）。“更多”按钮会在与其末端对齐的菜单中列出其余项，与 ArkUI Navigation 一致。
+
+```kotlin
+val titleBar = rememberHmTitleBarState()
+Column {
+    HmTitleBar("设置", mode = HmTitleMode.Free, menus = menus, state = titleBar)
+    LazyColumn(Modifier.nestedScroll(titleBar.nestedScrollConnection)) { /* ... */ }
+}
+```
+
+### HmEditableTitleBar
+
+```kotlin
+enum class HmEditableIcon { Cancel, Back }
+
+fun HmEditableTitleBar(title: String, onCancel: () -> Unit, modifier: Modifier = Modifier,
+    onSave: (() -> Unit)? = null, icon: HmEditableIcon = HmEditableIcon.Cancel,
+    menus: List<HmTitleBarMenu> = emptyList())
+```
+
+ArkUI 高级组件 `EditableTitleBar`，即编辑页面的标题栏。它是一行 56vp：
+
+- 一个 40vp 的 xmark（或箭头）按钮，底为 `comp_background_tertiary` 圆形；
+- 距起始边 64vp 的 20fp 粗体标题；
+- 传入 `onSave` 时，在所有 `menus` 之后的末端显示对勾保存按钮。
 
 ### HmTitleBarButton
 
@@ -321,6 +388,25 @@ fun HmBottomTabs(items: List<HmNavigationItem>, selectedIndex: Int, onSelect: (I
 ```
 
 ArkUI `Tabs`，配合 `BarPosition.End`、`barOverlap(true)` 以及使用 `ImmersiveMaterial` 的 `barFloatingStyle`。内容会被记录为标签栏的玻璃背景，并在标签栏后方渐隐为 `maskColor`；`content` 接收用于避开标签栏的内边距。
+
+`edgeToEdge = true`（默认）时，内容延伸到透明的 Android 导航栏下方，标签栏悬浮在导航栏区域之上。请在 Activity 中调用 `enableEdgeToEdge()`。设为 `false` 时，所有内容都保持在导航栏区域之上。
+
+### HmToolBar
+
+```kotlin
+data class HmToolBarItem(val icon: HmIcon, val label: String, val onClick: () -> Unit, val enabled: Boolean = true)
+
+fun HmToolBar(items: List<HmToolBarItem>, modifier: Modifier = Modifier)
+```
+
+ArkUI 高级组件 `ToolBar`，即内容页面底部的操作栏：
+
+- 高 56vp，上方有 1px 分割线，左右内边距 24vp。
+- 各项平分宽度，每项为 24vp 图标加下方 10fp 中粗文字，距分割线 10vp。
+- 禁用项以 40% 透明度绘制。
+- 超过五项时，保留前四项，并由“更多”项在菜单中列出其余项。
+
+请将它放在导航栏区域之上。
 
 ### HmFloatingTabBar
 
@@ -449,7 +535,39 @@ fun HmAlertDialog(visible: Boolean, onDismissRequest: () -> Unit, title: String?
     buttons: List<HmDialogButton> = emptyList(), content: (@Composable ColumnScope.() -> Unit)? = null)
 ```
 
-ArkUI `showAlertDialog`：圆角 32vp 的卡片，距屏幕两侧 16vp，下方为 #33000000 蒙层。文字排布在固定基线上；单行消息居中。打开时从 0.4 倍沿略有回弹的弹簧放大，自卡片下方生长而出；关闭时缩小并淡出。点击按钮会先执行其动作，再调用 `onDismissRequest`。
+ArkUI `showAlertDialog`：圆角 32vp 的卡片，距屏幕两侧 16vp，下方为 #33000000 蒙层。
+
+- 文字排布在固定基线上，单行消息居中。只有消息时使用单独测量的布局。
+- 打开时从 0.4 倍沿略有回弹的弹簧放大，自卡片下方生长而出；关闭时缩小并淡出。
+- 点击按钮会先执行其动作，再调用 `onDismissRequest`。
+- 系统返回手势也会关闭对话框。
+- 打开时会清除焦点，下方的输入框因此收起键盘。
+
+### HmSelectDialog
+
+```kotlin
+fun HmSelectDialog(visible: Boolean, onDismissRequest: () -> Unit, title: String, options: List<String>,
+    selectedIndex: Int, onSelect: (Int) -> Unit, cancelText: String = "Cancel")
+```
+
+ArkUI 高级组件 `SelectDialog`：标题下方为单选行（48vp，16fp 中粗，1px 分割线）和“取消”按钮。与 HarmonyOS 7 一致，只有选中行显示单选标记，即一个 20vp 的实心对勾圆。选择一行会调用 `onSelect` 并关闭对话框。
+
+### HmConfirmDialog
+
+```kotlin
+fun HmConfirmDialog(visible: Boolean, onDismissRequest: () -> Unit, title: String, message: String,
+    checkLabel: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit, buttons: List<HmDialogButton>)
+```
+
+ArkUI 高级组件 `ConfirmDialog`：在 16fp 中粗消息下方带有“不再询问”复选框（20vp 圆形与 14fp 中粗文字）的提示对话框。
+
+### HmLoadingDialog
+
+```kotlin
+fun HmLoadingDialog(visible: Boolean, message: String, onDismissRequest: () -> Unit = {})
+```
+
+ArkUI 高级组件 `LoadingDialog`：96vp 高的卡片，包含 16fp 消息，末端为 40vp 的 `HmLoadingProgress`。点击蒙层不会关闭它；返回手势会调用 `onDismissRequest`。
 
 ### HmBottomSheet
 
@@ -465,13 +583,18 @@ ArkUI `bindSheet`：占窗口高度的 60%（`Medium`）或 90%（`Large`），�
 ### HmDropdownMenu
 
 ```kotlin
-data class HmMenuItem(val text: String, val onClick: () -> Unit, val enabled: Boolean = true)
+data class HmMenuItem(val text: String, val onClick: () -> Unit, val enabled: Boolean = true, val icon: HmIcon? = null)
 
 fun HmDropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, items: List<HmMenuItem>,
     modifier: Modifier = Modifier, selectedIndex: Int = -1)
 ```
 
-ArkUI `Menu` / `bindMenu`。将其与锚点放在同一个 `Box` 中。菜单出现在锚点下方 8vp 处并与起始边对齐，宽度至少 144vp，圆角 20vp，选项高 48vp，以 ArkUI 的菜单弹簧从锚点一角展开。
+ArkUI `Menu` / `bindMenu`。将其与锚点放在同一个 `Box` 中。
+
+- 菜单出现在锚点下方 8vp 处并与起始边对齐，宽度至少 144vp，圆角 20vp，选项高 48vp。
+- 以 ArkUI 的菜单弹簧从锚点一角展开。
+- 起始对齐放不下时（例如位于末端边缘的按钮下方），改为与锚点末端对齐，并从该角展开。
+- 选项的 `icon` 以 24vp 绘制在文字前，间隔 8vp。
 
 ### HmPopupTip
 

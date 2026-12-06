@@ -36,6 +36,8 @@ import hmcompose.rememberHmToastState
 
 /** Pages that can be pushed above the tab pages. */
 enum class Route(val title: String) {
+    Inbox("Inbox"),
+    EditProfile("Edit profile"),
     Refresh("Pull to refresh"),
     PatternLock("Pattern lock"),
     Contacts("Alphabet indexer"),
@@ -72,7 +74,7 @@ internal val LocalToast = staticCompositionLocalOf<HmToastState> { error("No toa
 internal val TabItems = listOf(
     HmNavigationItem("Home", HmIcon.Home),
     HmNavigationItem("Icons", HmIcon.Favorites),
-    HmNavigationItem("Colors", HmIcon.More),
+    HmNavigationItem("Colors", HmIcon.Palette),
     HmNavigationItem("Settings", HmIcon.Settings),
 )
 
@@ -113,7 +115,7 @@ fun SampleApp(
                 label = "Navigation",
             ) { (_, route) ->
                 // Each page keeps an opaque background so the sliding pages never show through.
-                Box(Modifier.fillMaxSize().background(if (route == null) (if (HmTheme.dark) Color.Black else Color.White) else HmTheme.colors.background)) {
+                Box(Modifier.fillMaxSize().background(HmTheme.colors.background)) {
                     if (route == null) {
                         HmBottomTabs(TabItems, tab, { tab = it }) { padding ->
                             holder.SaveableStateProvider(tab) {
@@ -138,6 +140,8 @@ fun SampleApp(
 @Composable
 private fun RoutePage(route: Route) {
     when (route) {
+        Route.Inbox -> InboxPage()
+        Route.EditProfile -> EditProfilePage()
         Route.Refresh -> RefreshPage()
         Route.PatternLock -> PatternLockPage()
         Route.Contacts -> ContactsPage()

@@ -1,5 +1,19 @@
 package hmcompose
 
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.clickable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -53,6 +67,17 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+/**
+ * ArkUI `TextInput` / `TextArea` / `Search`. A 40vp field (24vp content + 8vp padding) with a 20vp radius
+ * in `comp_background_tertiary`, 16fp text.
+ *
+ * - [search]: a 16vp magnifier 12vp from the start and, once there is text, a 16vp clear button
+ *   centered 20vp from the end; the field sits in a 56vp row (`search_height`).
+ * - [password]: characters show as 3.67vp dots on a 16.33vp pitch, with a 24vp eye button (8vp from the
+ *   end) that reveals them (measured on HarmonyOS 7).
+ * - [error]: the message below in 12fp `warning`, 8vp under the field and 16vp in.
+ * - [maxLength] with [showCounter]: "count/max" below at the end in 10fp `font_tertiary`, 16vp in.
+ */
 @Composable
 fun HmTextField(
     value: String,
@@ -62,36 +87,109 @@ fun HmTextField(
     enabled: Boolean = true,
     singleLine: Boolean = true,
     search: Boolean = false,
+    password: Boolean = false,
+    error: String? = null,
+    maxLength: Int? = null,
+    showCounter: Boolean = false,
 ) {
     val colors = HmTheme.colors
     val typography = HmTheme.typography
     val style = typography.body
-    BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
-        // ArkUI Search occupies 56vp (`search_height`) with its 40vp field centered.
-        modifier = modifier.then(if (search) Modifier.padding(vertical = 8.dp) else Modifier).alpha(if (enabled) 1f else 0.4f),
-        enabled = enabled,
-        singleLine = singleLine,
-        textStyle = style.copy(color = colors.text, fontFamily = style.fontFamily ?: typography.fontFamily),
-        cursorBrush = SolidColor(colors.link),
-        decorationBox = { input ->
-            Row(
-                // textfield_height 40vp: 24vp content + 8vp vertical padding; search icon 12vp from the start.
-                Modifier.background(colors.subtle, RoundedCornerShape(20.dp))
-                    .defaultMinSize(minHeight = 40.dp)
-                    .padding(horizontal = if (search) 12.dp else 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
-            ) {
-                if (search) HmIcon(HmIcon.Search, null, size = 16.dp)
-                Box(Modifier.weight(1f)) {
-                    if (value.isEmpty()) HmText(placeholder, style = style, color = colors.secondaryText, maxLines = 1)
-                    input()
+    val dark = HmTheme.dark
+    var revealed by remember { mutableStateOf(false) }
+    val density = LocalDensity.current
+    val transformation = remember(password, revealed, density) {
+        if (password && !revealed) PasswordDots(with(density) { 16.dp.toSp() }, with(density) { 0.dp.toSp() }) else VisualTransformation.None
+    }
+    val field: @Composable (Modifier) -> Unit = { fieldModifier ->
+        BasicTextField(
+            value = value,
+            onValueChange = { new -> onValueChange(if (maxLength != null) new.take(maxLength) else new) },
+            // ArkUI Search occupies 56vp (`search_height`) with its 40vp field centered.
+            modifier = fieldModifier.then(if (search) Modifier.padding(vertical = 8.dp) else Modifier).alpha(if (enabled) 1f else 0.4f),
+            enabled = enabled,
+            singleLine = singleLine || password,
+            visualTransformation = transformation,
+            textStyle = style.copy(color = colors.text, fontFamily = style.fontFamily ?: typography.fontFamily),
+            cursorBrush = SolidColor(colors.link),
+            decorationBox = { input ->
+                Row(
+                    // textfield_height 40vp: 24vp content + 8vp vertical padding; search icon 12vp from the start.
+                    Modifier.background(colors.subtle, RoundedCornerShape(20.dp))
+                        .defaultMinSize(minHeight = 40.dp)
+                        .padding(start = if (search) 12.dp else 16.dp, end = if (password) 8.dp else if (search) 12.dp else 16.dp, top = 8.dp, bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
+                ) {
+                    if (search) HmIcon(HmIcon.Search, null, size = 16.dp)
+                    Box(Modifier.weight(1f)) {
+                        if (value.isEmpty()) HmText(placeholder, style = style, color = colors.secondaryText, maxLines = 1)
+                        input()
+                    }
+                    // ArkUI Search shows a 16vp clear button (`xmark`) once there is text, centered 20vp from the end.
+                    if (search && value.isNotEmpty() && enabled) {
+                        HmIcon(
+                            HmIcon.Close, "Clear", tint = colors.text, size = 16.dp,
+                            modifier = Modifier.clickable(role = Role.Button) { onValueChange("") },
+                        )
+                    }
+                    if (password) {
+                        HmIcon(
+                            if (revealed) HmIcon.Visible else HmIcon.Hidden,
+                            if (revealed) "Hide password" else "Show password",
+                            tint = colors.text, size = 24.dp,
+                            modifier = Modifier.clickable(role = Role.Button) { revealed = !revealed },
+                        )
+                    }
                 }
+            },
+        )
+    }
+    val showCount = showCounter && maxLength != null
+    if (error == null && !showCount) {
+        field(modifier)
+        return
+    }
+    Column {
+        field(modifier)
+        if (error != null) {
+            HmText(
+                error,
+                // `textfield_error_spacing` 8vp above; the message block reserves another 8vp below (measured).
+                Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+                style = typography.caption,
+                color = if (dark) Color(0xFFD94838) else Color(0xFFE84026),
+            )
+        }
+        if (showCount) {
+            // Measured: the counter's line starts 11.67vp under the field and the row takes 22.33vp.
+            Box(Modifier.align(Alignment.End).height(22.33.dp)) {
+            HmText(
+                "${value.length}/$maxLength",
+                Modifier.offset(y = 11.67.dp).padding(end = 16.dp),
+                style = typography.caption.copy(fontSize = with(density) { 10.dp.toSp() }),
+                color = when {
+                    value.length >= maxLength!! -> if (dark) Color(0xFFD94838) else Color(0xFFE84026)
+                    dark -> Color(0x66FFFFFF)
+                    else -> Color(0x66000000)
+                },
+            )
             }
-        },
-    )
+        }
+    }
+}
+
+/** Password masking: every character as a dot of [size] with [spacing] after it. */
+private class PasswordDots(private val size: TextUnit, private val spacing: TextUnit) : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText {
+        val masked = AnnotatedString(
+            "\u2022".repeat(text.length),
+            spanStyles = listOf(AnnotatedString.Range(SpanStyle(fontSize = size, letterSpacing = spacing, baselineShift = androidx.compose.ui.text.style.BaselineShift(0.1f)), 0, text.length)),
+        )
+        return TransformedText(masked, OffsetMapping.Identity)
+    }
+    override fun equals(other: Any?) = other is PasswordDots && other.size == size && other.spacing == spacing
+    override fun hashCode() = size.hashCode() * 31 + spacing.hashCode()
 }
 
 private val UnitRange = 0f..1f
