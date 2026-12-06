@@ -1,1 +1,1 @@
-{"src": ["pages/Index", "pages/AppShell", "pages/Spinner", "pages/Segments", "pages/Overlays", "pages/Inputs", "pages/LongList", "pages/Chips", "pages/Pickers", "pages/RefreshList", "pages/Popups", "pages/Controls", "pages/Charts"]}
+{"src": ["pages/Index", "pages/AppShell", "pages/Spinner", "pages/Segments", "pages/Overlays", "pages/Inputs", "pages/LongList", "pages/Chips", "pages/Pickers", "pages/RefreshList", "pages/Popups", "pages/Controls", "pages/Charts", "pages/Misc"]}

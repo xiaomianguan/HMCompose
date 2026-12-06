@@ -183,6 +183,15 @@ Static frames (light and dark), with the native page scrolled by the `scroll` la
 - RTL: with `direction(Rtl)` set on each component (ArkUI does not inherit it), Counter, Rating, Badge, Progress, and TextArea all mirror, and Compose matches. The only gap was "99+", which Compose's bidi reordered to "+99"; badge counts now use LTR text direction.
 - Line DataPanel: on a value change both native and Compose redraw in a single frame (the engine's line path does not use the sweep animation).
 
+## Misc (`Misc.ets` ↔ `MiscScene.kt`)
+
+Static frame: 0.29% of pixels differ in light mode and 0.28% in dark mode, most of it the marquee caught at a different scroll position.
+
+- Slider: re-measured against two pages. The block travels 12vp inside the edges (not 8vp) and the track's round caps reach 2vp past that travel; step dots are track-colored 4vp circles at each step on the empty part. InSet: a 20vp track inset 6vp, the 12vp block travelling 10vp inside its ends, the fill reaching the block plus 10vp. The Compare page's slider moved with this (its top screen stays at 0.07%).
+- Marquee: 213px/s on the emulator, exactly `step` (6vp) per 85ms (`DEFAULT_MARQUEE_SCROLL_DELAY`); Compose 212px/s. The first pass starts at the start edge (`fromStart`), later passes enter from the end edge.
+- PatternLock: matched frames at the same finger position agree on dot sizes (6 → 7vp), the 11vp background circles, the 12vp path and its cut-outs, and the light ring.
+- Hyperlink: same glyph bounds as native. In light mode native glyph cores render darker than #0A59F7 (≈(5, 67, 204)); dark mode matches #5291FF. HarmonyOS's text rasterizer darkens thin light-background text in the same way elsewhere (for example the Counter digits), so the color is kept at the token.
+
 ## Dark theme
 
 The native catalog forces dark mode with `--ps dark 1` (the application color mode); Compose renders with `--dark`. With the measured colors applied, sampled fills match exactly and whole frames differ in 0.19–0.5% of pixels at the strict 4% tolerance (app shell, segments, dialog, sheet, inputs with menu, chips).

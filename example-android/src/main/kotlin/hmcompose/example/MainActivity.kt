@@ -46,6 +46,7 @@ class MainActivity : ComponentActivity() {
                 intent.getStringExtra("scene") == "popups" -> HmTheme(dark = dark) { PopupsScene() }
                 intent.getStringExtra("scene") == "controls" -> HmTheme(dark = dark) { ControlsScene() }
                 intent.getStringExtra("scene") == "charts" -> HmTheme(dark = dark) { ChartsScene() }
+                intent.getStringExtra("scene") == "misc" -> HmTheme(dark = dark) { MiscScene() }
                 intent.getStringExtra("scene") == "inputs" -> HmTheme(dark = dark) { InputsScene() }
                 intent.getStringExtra("scene") == "inputs-menu" -> HmTheme(dark = dark) { InputsScene(menu = true) }
                 intent.getStringExtra("scene")?.startsWith("overlay-") == true ->

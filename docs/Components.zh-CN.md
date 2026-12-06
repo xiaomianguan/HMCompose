@@ -13,6 +13,7 @@
 - [反馈](#反馈)
 - [图表](#图表)
 - [浮层](#浮层)
+- [文本与手势](#文本与手势)
 - [玻璃与动效](#玻璃与动效)
 
 ## 基础
@@ -203,10 +204,13 @@ ArkUI `Select`：带阴影的白色 40vp 胶囊，以 16fp 中粗显示当前值
 ### HmSlider
 
 ```kotlin
-fun HmSlider(value: Float, onValueChange: (Float) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true)
+enum class HmSliderStyle { OutSet, InSet }
+
+fun HmSlider(value: Float, onValueChange: (Float) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
+    steps: Int = 0, showSteps: Boolean = false, style: HmSliderStyle = HmSliderStyle.OutSet)
 ```
 
-ArkUI `Slider`（外置滑块样式）：4vp 轨道两端各内缩 8vp，品牌色填充，16vp 白色滑块。`value` 范围为 0–1。
+ArkUI `Slider`。`value` 范围为 0–1；`steps` 大于 0 时吸附到 `steps` 个等分区间，`showSteps` 会在轨道未填充部分绘制 4vp 的轨道色圆点。`OutSet`：16vp 白色滑块在距两端 12vp 的范围内移动，4vp 轨道的圆头超出该范围 2vp。`InSet`：20vp 轨道内缩 6vp，12vp 滑块在距轨道两端 10vp 的范围内移动，品牌色填充延伸至滑块之后 10vp。
 
 ## 选择器
 
@@ -487,6 +491,33 @@ fun HmOverlay(content: @Composable () -> Unit)
 ```
 
 在其处于组合中期间，把 `content` 显示在整个窗口的最上层。上述浮层均基于它构建。
+
+## 文本与手势
+
+### HmHyperlink
+
+```kotlin
+fun HmHyperlink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true)
+```
+
+ArkUI `Hyperlink`：16fp 文字，颜色 #0A59F7（深色 #5291FF），按下时显示 #19000000 背景。
+
+### HmMarquee
+
+```kotlin
+fun HmMarquee(text: String, modifier: Modifier = Modifier, start: Boolean = true, step: Dp = 6.dp,
+    loop: Int = -1, fromStart: Boolean = true)
+```
+
+ArkUI `Marquee`：超出容器宽度的文字每 85ms 线性滚动 `step`。开启 `fromStart` 时第一轮从起始边开始，之后每轮从末端边进入。`loop` 小于 0 表示无限循环。
+
+### HmPatternLock
+
+```kotlin
+fun HmPatternLock(modifier: Modifier = Modifier, sideLength: Dp = 288.dp, onPatternComplete: (List<Int>) -> Unit = {})
+```
+
+ArkUI `PatternLock`，移植自引擎：3×3 的 6vp 圆点。被选中的圆点放大到 7vp，以响应式弹簧出现 11vp 背景圆，并发出模糊光环（500ms 内由 6vp 扩至 37.5vp）。选中的圆点之间以 12vp #33000000 路径相连，路径在圆点处镂空并跟随手指；被跨过的圆点会自动加入。松手时 `onPatternComplete` 收到索引 0–8（按行排列）；下一次触摸会清除图案。
 
 ## 玻璃与动效
 

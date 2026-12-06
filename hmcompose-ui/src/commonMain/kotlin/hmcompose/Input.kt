@@ -103,19 +103,24 @@ fun HmSlider(
     onValueChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    steps: Int = 0,
+    showSteps: Boolean = false,
+    style: HmSliderStyle = HmSliderStyle.OutSet,
 ) {
     val fraction = value.fraction()
+    val snap: (Float) -> Float = { v -> if (steps > 0) (kotlin.math.round(v * steps) / steps) else v }
+    val insetStyle = style == HmSliderStyle.InSet
     val onChange by rememberUpdatedState(onValueChange)
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val colors = HmTheme.colors
-    val gestures = if (!enabled) Modifier else Modifier.pointerInput(rtl) {
+    val gestures = if (!enabled) Modifier else Modifier.pointerInput(rtl, insetStyle, steps) {
         awaitEachGesture {
             val down = awaitFirstDown()
-            val inset = 8.dp.toPx().coerceAtMost(size.width / 2f)
+            val inset = (if (insetStyle) 16.dp else 12.dp).toPx().coerceAtMost(size.width / 2f)
             val travel = (size.width - 2 * inset).coerceAtLeast(1f)
             fun update(x: Float) {
                 val position = ((x - inset) / travel).fraction()
-                onChange(if (rtl) 1 - position else position)
+                onChange(snap(if (rtl) 1 - position else position))
             }
             update(down.position.x)
             down.consume()
@@ -157,16 +162,51 @@ fun HmSlider(
             .focusable(enabled)
             .then(gestures),
     ) {
-        val inset = 8.dp.toPx().coerceAtMost(center.x)
-        val start = if (rtl) size.width - inset else inset
+        if (insetStyle) {
+            // InSet: a 20vp track (`slider_inset_track_thickness`) with the 12vp block inside the fill's end.
+            // Measured: the track is inset 6vp and the block travels 10vp inside its ends; the fill runs to
+            // the block plus 10vp.
+            val thickness = 20.dp.toPx()
+            val r = thickness / 2
+            val edge = 6.dp.toPx()
+            val start = if (rtl) size.width - edge - r else edge + r
+            val end = size.width - start
+            val thumb = Offset(start + (end - start) * fraction, center.y)
+            drawRoundRect(colors.track, Offset(edge, center.y - r), Size(size.width - 2 * edge, thickness), CornerRadius(r))
+            if (showSteps && steps > 0) drawSteps(steps, start, end, thumb.x, r * 0.2f, colors.track, rtl)
+            val fillEnd = thumb.x + if (rtl) -r else r
+            val left = if (rtl) fillEnd else edge
+            val right = if (rtl) size.width - edge else fillEnd
+            drawRoundRect(colors.brand, Offset(left, center.y - r), Size(right - left, thickness), CornerRadius(r))
+            drawCircle(colors.thumb, 6.dp.toPx(), thumb)
+            return@Canvas
+        }
+        // Measured on HarmonyOS 7: the 16vp block travels 12vp inside the slider's edges and the 4vp track's
+        // round caps reach 2vp beyond that travel.
+        val radius = 8.dp.toPx().coerceAtMost(center.x)
+        val travelInset = 12.dp.toPx().coerceAtMost(center.x)
+        val start = if (rtl) size.width - travelInset else travelInset
         val end = size.width - start
         val thumb = Offset(start + (end - start) * fraction, center.y)
-        // ArkUI's visible track (round caps included) spans exactly the thumb's travel.
-        val cap = 2.dp.toPx() * if (rtl) -1f else 1f
-        drawLine(colors.track, Offset(start + cap, center.y), Offset(end - cap, center.y), 4.dp.toPx(), StrokeCap.Round)
-        if (fraction > 0) drawLine(colors.brand, Offset(start + cap, center.y), Offset(maxOf(thumb.x, start + cap), center.y), 4.dp.toPx(), StrokeCap.Round)
-        drawCircle(colors.outline.copy(alpha = 0.15f), inset, thumb + Offset(0f, 1.dp.toPx()))
-        drawCircle(colors.thumb, inset, thumb)
+        drawLine(colors.track, Offset(start, center.y), Offset(end, center.y), 4.dp.toPx(), StrokeCap.Round)
+        // showSteps: track-colored 4vp dots at each step over the empty part of the track.
+        if (showSteps && steps > 0) drawSteps(steps, start, end, thumb.x, 2.dp.toPx(), colors.track, rtl)
+        if (fraction > 0) drawLine(colors.brand, Offset(start, center.y), thumb, 4.dp.toPx(), StrokeCap.Round)
+        drawCircle(colors.outline.copy(alpha = 0.15f), radius, thumb + Offset(0f, 1.dp.toPx()))
+        drawCircle(colors.thumb, radius, thumb)
+    }
+}
+
+/** ArkUI `SliderStyle`: OutSet (block outside a 4vp track) or InSet (block inside a 20vp track). */
+enum class HmSliderStyle { OutSet, InSet }
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSteps(
+    steps: Int, start: Float, end: Float, thumbX: Float, radius: Float, color: Color, rtl: Boolean,
+) {
+    for (i in 0..steps) {
+        val x = start + (end - start) * i / steps
+        val beyond = if (rtl) x < thumbX else x > thumbX
+        if (beyond) drawCircle(color, radius, Offset(x, center.y))
     }
 }
 

@@ -57,11 +57,12 @@ HmTheme {
 | --- | --- |
 | Foundation | `HmTheme`, `HmText`, `HmIcon`, `HmDivider`, `HmCard`, `HmBadge`, `HmBadgedBox` |
 | Buttons and selection | `HmButton`, `HmIconButton`, `HmToggleButton`, `HmCheckbox`, `HmRadioButton`, `HmSwitch`, `HmChip`, `HmProgressButton`, `HmSegmentButton`, `HmRating`, `HmCounter` |
-| Input | `HmTextField` (TextInput, TextArea, Search), `HmSelect`, `HmSlider`, `HmTextPicker`, `HmTimePicker`, `HmDatePicker` |
+| Input | `HmTextField` (TextInput, TextArea, Search), `HmSelect`, `HmSlider` (OutSet, InSet, steps), `HmTextPicker`, `HmTimePicker`, `HmDatePicker` |
 | Lists | `HmListGroup`, `HmListItem`, `HmSubHeader`, `HmAlphabetIndexer` |
 | Navigation | `HmTitleBar`, `HmTitleBarButton`, `HmBottomTabs`, `HmFloatingTabBar`, `HmTabBar`, `HmTabs`, `HmSwiper`, `HmStepper` |
 | Feedback | `HmProgress` (linear, ring, eclipse, capsule), `HmLoadingProgress`, `HmRefresh`, `HmToastHost` |
 | Charts | `HmGauge`, `HmDataPanel` |
+| Text and gestures | `HmHyperlink`, `HmMarquee`, `HmPatternLock` |
 | Overlays | `HmAlertDialog`, `HmBottomSheet`, `HmDropdownMenu`, `HmPopupTip`, `HmOverlay` |
 | Glass and motion | `HmGlass`, `Modifier.hmBackdrop`, `HmOverscroll`, `HmScrollDefaults`, `HmSymbolEffects` |
 

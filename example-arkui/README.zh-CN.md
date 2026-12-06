@@ -30,6 +30,7 @@
 | `RefreshList` | 包裹彩色行 List 的 Refresh | `refresh` |
 | `Popups` | bindPopup 提示（下方与上方）、AlphabetIndexer | `popups` |
 | `Controls` | Counter、Rating（默认与指示器）、Badge（数字、99+、圆点）、Progress（线性、胶囊、月食）、TextArea | `controls` |
+| `Misc` | Hyperlink、Marquee、Slider（showSteps、InSet）、PatternLock | `misc` |
 | `Charts` | Gauge（默认与单色）、DataPanel（圆环与线性）；点击切换数值 | `charts` |
 
 ## 启动参数

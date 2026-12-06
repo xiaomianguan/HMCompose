@@ -30,6 +30,7 @@ The script runs `hvigorw assembleHap` and installs `entry/build/default/outputs/
 | `RefreshList` | Refresh around a List of colored rows | `refresh` |
 | `Popups` | bindPopup tips (below and above), AlphabetIndexer | `popups` |
 | `Controls` | Counter, Rating (default and indicator), Badge (count, 99+, dot), Progress (linear, capsule, eclipse), TextArea | `controls` |
+| `Misc` | Hyperlink, Marquee, Slider (showSteps, InSet), PatternLock | `misc` |
 | `Charts` | Gauge (default and monochrome), DataPanel (circle and line); tap to switch values | `charts` |
 
 ## Launch parameters

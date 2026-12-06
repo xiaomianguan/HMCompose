@@ -13,6 +13,7 @@ All components are in the `hmcompose` package and must be used inside `HmTheme`.
 - [Feedback](#feedback)
 - [Charts](#charts)
 - [Overlays](#overlays)
+- [Text and gestures](#text-and-gestures)
 - [Glass and motion](#glass-and-motion)
 
 ## Foundation
@@ -203,10 +204,13 @@ ArkUI `Select`: a white 40vp capsule with a shadow, the value in 16fp medium, an
 ### HmSlider
 
 ```kotlin
-fun HmSlider(value: Float, onValueChange: (Float) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true)
+enum class HmSliderStyle { OutSet, InSet }
+
+fun HmSlider(value: Float, onValueChange: (Float) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
+    steps: Int = 0, showSteps: Boolean = false, style: HmSliderStyle = HmSliderStyle.OutSet)
 ```
 
-ArkUI `Slider` (outset style): a 4vp track inset 8vp at each end, a brand fill, and a 16vp white thumb. `value` is 0–1.
+ArkUI `Slider`. `value` is 0–1; with `steps` > 0 it snaps to `steps` equal intervals, and `showSteps` draws 4vp track-colored dots on the empty part of the track. `OutSet`: a 16vp white block that travels 12vp inside the edges, on a 4vp track whose round caps reach 2vp past that travel. `InSet`: a 20vp track inset 6vp, with a 12vp block travelling 10vp inside its ends and the brand fill running to the block plus 10vp.
 
 ## Pickers
 
@@ -487,6 +491,33 @@ fun HmOverlay(content: @Composable () -> Unit)
 ```
 
 Shows `content` above the whole window while it is composed. The building block for the overlays above.
+
+## Text and gestures
+
+### HmHyperlink
+
+```kotlin
+fun HmHyperlink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true)
+```
+
+ArkUI `Hyperlink`: 16fp text in #0A59F7 (dark #5291FF) with a #19000000 pressed background.
+
+### HmMarquee
+
+```kotlin
+fun HmMarquee(text: String, modifier: Modifier = Modifier, start: Boolean = true, step: Dp = 6.dp,
+    loop: Int = -1, fromStart: Boolean = true)
+```
+
+ArkUI `Marquee`: text wider than the box scrolls linearly by `step` every 85ms. With `fromStart` the first pass starts at the start edge; later passes enter from the end edge. `loop` < 0 repeats forever.
+
+### HmPatternLock
+
+```kotlin
+fun HmPatternLock(modifier: Modifier = Modifier, sideLength: Dp = 288.dp, onPatternComplete: (List<Int>) -> Unit = {})
+```
+
+ArkUI `PatternLock`, ported from the engine: a 3×3 grid of 6vp dots. A chosen dot grows to 7vp, gains an 11vp background circle on a responsive spring, and sends out a blurred light ring (6→37.5vp over 500ms). Chosen dots are joined by a 12vp path in #33000000 that is cut out under the dots and follows the finger; dots jumped over are added. `onPatternComplete` receives the indices 0–8 (row-major) on release; the next touch clears the pattern.
 
 ## Glass and motion
 

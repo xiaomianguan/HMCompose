@@ -99,6 +99,7 @@ private fun Scene(name: String) {
         name == "popups" -> PopupsScene()
         name == "controls" -> ControlsScene()
         name == "charts" -> ChartsScene()
+        name == "misc" -> MiscScene()
         name == "inputs" -> InputsScene()
         name == "inputs-menu" -> InputsScene(menu = true)
         name == "inputs-tapmenu" -> InputsScene(tapToOpen = true)
