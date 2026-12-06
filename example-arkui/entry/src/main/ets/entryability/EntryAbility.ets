@@ -17,6 +17,9 @@ export default class EntryAbility extends UIAbility {
     AppStorage.setOrCreate('long', want.parameters?.['long'] === '1' ? '1' : '0');
     const variant = want.parameters?.['variant'];
     AppStorage.setOrCreate('variant', typeof variant === 'string' ? variant : 'dialog');
+    const scroll = want.parameters?.['scroll'];
+    AppStorage.setOrCreate('scroll', typeof scroll === 'string' ? Number(scroll) : 0);
+    AppStorage.setOrCreate('rtl', want.parameters?.['rtl'] === '1' ? '1' : '0');
     AppStorage.setOrCreate('tabs', typeof tabs === 'string' ? Number(tabs) : 3);
   }
 

@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -95,7 +96,8 @@ fun HmBadge(text: String?, modifier: Modifier = Modifier) {
             HmText(
                 text,
                 color = if (HmTheme.dark) Color(0xFFE5E5E5) else Color.White,
-                style = HmTheme.typography.caption.copy(fontSize = 10.sp, lineHeight = 14.sp),
+                // Counts stay "99+" in RTL layouts, as on HarmonyOS.
+                style = HmTheme.typography.caption.copy(fontSize = 10.sp, lineHeight = 14.sp, textDirection = TextDirection.Ltr),
                 maxLines = 1,
             )
         }

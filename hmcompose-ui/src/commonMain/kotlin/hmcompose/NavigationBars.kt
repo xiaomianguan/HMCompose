@@ -60,7 +60,7 @@ data class HmTitleBarMenu(val icon: HmIcon, val label: String, val onClick: () -
  * Geometry from `hmos_hds_navigation_pattern`: a 56vp row holding the back button and 40vp
  * menu buttons (8vp apart, 16vp from the edge), plus, in [HmTitleMode.Full], a second 56vp row
  * with the 30fp bold title (`full_titlebar_height` 112vp, `title_primary_size` 30fp,
- * `title_primary_weight` 6). Mini mode uses a 20fp bold title in the single row.
+ * `title_primary_weight` 6). Mini mode uses a 26fp bold title in the single row.
  *
  * As in ArkUI's default, the title does not collapse; content scrolls beneath it.
  */
@@ -89,7 +89,9 @@ fun HmTitleBar(
                     title,
                     Modifier.weight(1f),
                     style = HmTheme.typography.body.copy(
-                        fontSize = with(density) { 20.dp.toSp() },
+                        // HarmonyOS 7 draws the Mini title at 26fp (measured), not the 20fp
+                        // `navigation_mini_title_font_size` token.
+                        fontSize = with(density) { 26.dp.toSp() },
                         fontWeight = FontWeight.Bold,
                     ),
                     color = colors.text,

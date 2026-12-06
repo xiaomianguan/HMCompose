@@ -3,6 +3,15 @@ import { SymbolGlyphModifier, uiMaterial } from '@kit.ArkUI';
 @Entry
 @Component
 struct Index {
+  private scroller: Scroller = new Scroller();
+  @StorageProp('scroll') initialScroll: number = 0;
+
+  onPageShow(): void {
+    if (this.initialScroll > 0) {
+      setTimeout(() => { this.scroller.scrollTo({ xOffset: 0, yOffset: this.initialScroll }); }, 100);
+    }
+  }
+
   @State checked: boolean = true;
   @State switched: boolean = false;
   @State selected: string = 'First';
@@ -49,7 +58,7 @@ struct Index {
   }
 
   build() {
-    Scroll() {
+    Scroll(this.scroller) {
       Column({ space: 12 }) {
         Text('Component comparison').fontSize(24).fontWeight(FontWeight.Medium).width('100%')
         this.heading('Selection')
@@ -152,9 +161,9 @@ struct Index {
             TabContent() { Column() {} }.tabBar(new SubTabBarStyle('Recent'))
             TabContent() { Column() {} }.tabBar(new SubTabBarStyle('Saved'))
           }
-          .barHeight(48).height(48)
+          .barHeight(56).height(56)
           .onChange((index: number) => { this.category = index; })
-        }.title('Library').titleMode(NavigationTitleMode.Mini).hideBackButton(true).height(104)
+        }.title('Library').titleMode(NavigationTitleMode.Mini).hideBackButton(true).height(112)
         Tabs({ barPosition: BarPosition.End, index: this.destination }) {
           TabContent() { this.destinationContent('Home') }
             .tabBar(new BottomTabBarStyle({ normal: new SymbolGlyphModifier($r('sys.symbol.house')) }, 'Home'))

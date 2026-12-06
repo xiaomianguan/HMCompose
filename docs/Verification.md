@@ -164,6 +164,25 @@ Static frame: 0.015% of pixels differ in light mode and 0.004% in dark mode.
 - DataPanel: ported from `DataPanelModifier`. The theme asks for a 20vp shadow radius, but HarmonyOS 7 draws a tight shadow; it was fitted from the falloff outside the ring to a 5px sigma and a 5px offset.
 - Motion: the gauge's responsive spring matches native within a frame. The DataPanel sweep follows the engine's `SpringCurve(0, 1, 110, 17)` played over 1200ms, which samples the spring at fraction × estimate. Fitted on native frames, the estimate is 0.96s (ζ 0.81); the curve reaches the end at ≈510ms and holds there rather than overshooting. Compose is within 0.015 of native on every frame the emulator actually rendered; its earliest frames stall after a tap.
 
+## Lower Compare sections, RTL, and the line DataPanel
+
+Static frames (light and dark), with the native page scrolled by the `scroll` launch parameter and the Compose page by `compare@N`:
+
+| Capture | Before | After |
+| --- | --- | --- |
+| Compare, top | 0.07% | 0.07% |
+| Compare, scrolled 600vp | 0.04% | 0.04% |
+| Compare, bottom (paging, navigation, overlays) | 1.3% | 0.17% (dark 0.23%) |
+| Controls in RTL | 1.4% | 0.17% |
+| AppShell with a Mini title | not measured | 0.20% |
+
+- Mini title: HarmonyOS 7 draws it at 26fp, 30% larger than the 20fp `navigation_mini_title_font_size` token (measured on the full-screen AppShell).
+- SubTabBar: 56vp tall (`subtab_top_padding` 17 + label + `subtab_bottom_padding` 18). The label's cap top lands 22.3vp down and the 2vp indicator 45.67vp down. The catalog previously forced the bar to 48vp, which clips the label on HarmonyOS; both catalogs now use the natural height.
+- Swiper indicator: 12×6vp selected pill and 6vp dots, 8vp apart, centered 15.67vp above the bottom (Compose used 15vp spacing and sat 4vp lower).
+- Stepper: content centered above the 48vp control row; no back button on the first step; "Next" with a 6×12vp chevron (1.33vp stroke) 8vp after the label and 24vp from the edge.
+- RTL: with `direction(Rtl)` set on each component (ArkUI does not inherit it), Counter, Rating, Badge, Progress, and TextArea all mirror, and Compose matches. The only gap was "99+", which Compose's bidi reordered to "+99"; badge counts now use LTR text direction.
+- Line DataPanel: on a value change both native and Compose redraw in a single frame (the engine's line path does not use the sweep animation).
+
 ## Dark theme
 
 The native catalog forces dark mode with `--ps dark 1` (the application color mode); Compose renders with `--dark`. With the measured colors applied, sampled fills match exactly and whole frames differ in 0.19–0.5% of pixels at the strict 4% tolerance (app shell, segments, dialog, sheet, inputs with menu, chips).
@@ -179,6 +198,5 @@ LoadingProgress uses ArkUI's dark branch: an opaque white ring with a slight blu
 - The dialog's closing animation against a Compose recording.
 - Pickers in dark mode, and long, fast flings on the pickers.
 - The popup tip's appear animation and the indexer's drag bubble.
-- The DataPanel line's appearance, and the Counter, Rating, and Badge in RTL layouts.
+- The Stepper's last step on HarmonyOS (ArkUI may show a default end label there; HmStepper hides the end button).
 - Refresh in dark mode, and releasing just short of the refreshing threshold.
-- Lower sections of the Compare tab (paging, navigation, overlays) beyond their initial captures.

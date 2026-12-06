@@ -1,6 +1,7 @@
 package hmcompose.example
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import hmcompose.*
@@ -121,8 +123,8 @@ internal fun Comparison() {
                 contentAlignment = Alignment.Center,
             ) { HmText(options[it]) }
         }
-        HmStepper(step, options.size, "Back", "Next", { step = it }) {
-            HmText(options[it], Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
+        HmStepper(step, options.size, "Back", "Next", { step = it }, Modifier.height(100.dp)) {
+            HmText(options[it], Modifier.padding(10.dp))
         }
 
         HmDivider()
@@ -132,10 +134,7 @@ internal fun Comparison() {
         ComparisonHeading("Overlays")
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             HmButton("Open dialog", { dialog = true })
-            Box(Modifier.padding(end = 4.dp)) {
-                HmText("Inbox", Modifier.padding(end = 8.dp, top = 7.dp))
-                HmBadge("3", Modifier.align(Alignment.TopEnd))
-            }
+            HmBadgedBox("3") { HmText("Inbox", Modifier.padding(8.dp)) }
         }
     }
     HmAlertDialog(
@@ -179,14 +178,15 @@ private fun ComparisonRow(label: String, control: @Composable RowScope.() -> Uni
 }
 
 @Composable
-fun ComparisonCatalog() {
-    HmTheme {
+fun ComparisonCatalog(initialScroll: Int = 0, dark: Boolean = isSystemInDarkTheme()) {
+    HmTheme(dark = dark) {
+        val scrollPx = with(LocalDensity.current) { initialScroll.dp.roundToPx() }
         Box(
             Modifier.fillMaxSize().background(HmTheme.colors.background).windowInsetsPadding(WindowInsets.safeDrawing),
             contentAlignment = Alignment.TopCenter,
         ) {
             Column(
-                Modifier.widthIn(max = 680.dp).fillMaxWidth().verticalScroll(rememberScrollState(), flingBehavior = HmScrollDefaults.flingBehavior()).padding(20.dp),
+                Modifier.widthIn(max = 680.dp).fillMaxWidth().verticalScroll(rememberScrollState(scrollPx), flingBehavior = HmScrollDefaults.flingBehavior()).padding(20.dp),
             ) {
                 Comparison()
             }

@@ -7,6 +7,7 @@ import { ComposeListItem, ContentItem, OperateItem, SymbolGlyphModifier, uiMater
 struct AppShell {
   @State tab: number = 0;
   @StorageProp('tabs') tabs: number = 3;
+  @StorageProp('variant') variant: string = '';
   @State wifi: boolean = true;
   @State bluetooth: boolean = false;
 
@@ -56,7 +57,7 @@ struct AppShell {
       .contentEndOffset(96).scrollBar(BarState.Off)
     }
     .title(name)
-    .titleMode(NavigationTitleMode.Full)
+    .titleMode(this.variant === 'mini' ? NavigationTitleMode.Mini : NavigationTitleMode.Full)
     .hideBackButton(true)
     .menus([
       { value: 'Search', symbolIcon: new SymbolGlyphModifier($r('sys.symbol.magnifyingglass')) },

@@ -45,6 +45,6 @@ fun ChartsScene() {
             HmDataPanel(if (alt) listOf(10f, 30f, 25f) else listOf(30f, 20f, 10f), Modifier.size(140.dp))
             HmDataPanel(if (alt) listOf(80f) else listOf(50f), Modifier.size(140.dp))
         }
-        HmDataPanel(listOf(30f, 20f, 10f, 15f), Modifier.fillMaxWidth().height(10.dp), type = HmDataPanelType.Line)
+        HmDataPanel(if (alt) listOf(10f, 25f, 20f, 30f) else listOf(30f, 20f, 10f, 15f), Modifier.fillMaxWidth().height(10.dp), type = HmDataPanelType.Line)
     }
 }

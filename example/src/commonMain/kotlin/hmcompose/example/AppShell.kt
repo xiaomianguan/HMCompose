@@ -34,13 +34,14 @@ import hmcompose.HmSwitch
 import hmcompose.HmTheme
 import hmcompose.HmTitleBar
 import hmcompose.HmTitleBarMenu
+import hmcompose.HmTitleMode
 
 /**
  * Full-screen benchmark matching `example-arkui/.../AppShell.ets`: a Full-mode title bar with
  * menu buttons, grouped settings rows and the floating glass bottom tab bar.
  */
 @Composable
-fun AppShell(tabCount: Int = 3, modifier: Modifier = Modifier) {
+fun AppShell(tabCount: Int = 3, modifier: Modifier = Modifier, mini: Boolean = false) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val items = (shellTabs + listOf(
         HmNavigationItem("Messages", HmIcon.Bell),
@@ -48,12 +49,12 @@ fun AppShell(tabCount: Int = 3, modifier: Modifier = Modifier) {
     )).take(tabCount)
     // The window background (white, or black in dark mode, on HarmonyOS) shows in the system bar areas.
     HmBottomTabs(items, tab, { tab = it }, modifier.fillMaxSize().background(if (HmTheme.dark) Color.Black else Color.White)) { padding ->
-        SettingsPage(listOf("Settings", "Favorites", "Profile", "Messages", "Me")[tab], padding)
+        SettingsPage(listOf("Settings", "Favorites", "Profile", "Messages", "Me")[tab], padding, mini)
     }
 }
 
 @Composable
-private fun SettingsPage(title: String, padding: PaddingValues, state: LazyListState = rememberLazyListState()) {
+private fun SettingsPage(title: String, padding: PaddingValues, mini: Boolean, state: LazyListState = rememberLazyListState()) {
     var wifi by rememberSaveable { mutableStateOf(true) }
     var bluetooth by rememberSaveable { mutableStateOf(false) }
     Column(
@@ -62,6 +63,7 @@ private fun SettingsPage(title: String, padding: PaddingValues, state: LazyListS
     ) {
         HmTitleBar(
             title,
+            mode = if (mini) HmTitleMode.Mini else HmTitleMode.Full,
             menus = listOf(
                 HmTitleBarMenu(HmIcon.Search, "Search") {},
                 HmTitleBarMenu(HmIcon.More, "More") {},

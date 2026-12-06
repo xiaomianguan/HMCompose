@@ -294,7 +294,7 @@ fun HmTitleBar(title: String, modifier: Modifier = Modifier, mode: HmTitleMode =
     onBack: (() -> Unit)? = null, menus: List<HmTitleBarMenu> = emptyList(), backdrop: HmBackdropState? = null)
 ```
 
-ArkUI `Navigation` title. `Full` is 112vp with a 30fp bold title under a 56vp row of 40vp menu buttons; `Mini` is a single 56vp row with a 20fp title. As in ArkUI, the title does not collapse on scroll.
+ArkUI `Navigation` title. `Full` is 112vp with a 30fp bold title under a 56vp row of 40vp menu buttons; `Mini` is a single 56vp row with a 26fp title (HarmonyOS 7 draws it larger than the 20fp token). As in ArkUI, the title does not collapse on scroll.
 
 ### HmTitleBarButton
 
@@ -334,7 +334,7 @@ fun HmTabBar(labels: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier, containerColor: Color = HmTheme.colors.surface)
 ```
 
-Top tabs (`SubTabBarStyle`) with a sliding underline.
+Top tabs (`SubTabBarStyle`): 56vp tall with the 16fp label 17vp from the top, and a 2vp underline 8vp below the label that slides between tabs.
 
 ### HmTabs
 
@@ -351,7 +351,7 @@ fun HmSwiper(state: PagerState, pageDescription: (Int) -> String, modifier: Modi
     page: @Composable BoxScope.(Int) -> Unit)
 ```
 
-ArkUI `Swiper` with its dot indicator; the selected dot stretches into a pill.
+ArkUI `Swiper` with its dot indicator: 6vp dots and a 12×6vp selected pill, 8vp apart, centered 15.67vp above the bottom edge.
 
 ### HmStepper
 
@@ -360,7 +360,7 @@ fun HmStepper(step: Int, steps: Int, backLabel: String, nextLabel: String, onSte
     modifier: Modifier = Modifier, content: @Composable (Int) -> Unit)
 ```
 
-ArkUI `Stepper`: step content with back and next actions.
+ArkUI `Stepper`: the step content is centered above a 48vp control row. "‹ Back" is hidden on the first step and "Next ›" on the last; labels are 16fp medium with 6×12vp chevrons, 24vp from the edges, and show an 8vp-rounded pressed background.
 
 ## Feedback
 

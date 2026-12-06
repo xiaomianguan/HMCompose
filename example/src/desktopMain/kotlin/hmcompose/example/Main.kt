@@ -1,5 +1,8 @@
 package hmcompose.example
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -84,7 +87,9 @@ fun main(args: Array<String>) {
 @Composable
 private fun Scene(name: String) {
     when {
-        name == "compare" -> ComparisonCatalog()
+        name == "compare" -> ComparisonCatalog(dark = HmTheme.dark)
+        name.startsWith("compare@") -> ComparisonCatalog(name.substringAfter("@").toInt(), HmTheme.dark)
+        name == "controls-rtl" -> CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { ControlsScene() }
         name == "spinner" -> SpinnerScene()
         name == "segments" -> SegmentsScene()
         name == "longlist" -> LongListScene()
@@ -98,6 +103,7 @@ private fun Scene(name: String) {
         name == "inputs-menu" -> InputsScene(menu = true)
         name == "inputs-tapmenu" -> InputsScene(tapToOpen = true)
         name.startsWith("overlay-") -> OverlaysScene(name.removePrefix("overlay-"))
+        name == "shellmini" -> AppShell(mini = true)
         name.startsWith("shell") -> AppShell(name.removePrefix("shell").toIntOrNull() ?: 3)
         else -> error("Unknown scene $name")
     }

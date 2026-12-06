@@ -294,7 +294,7 @@ fun HmTitleBar(title: String, modifier: Modifier = Modifier, mode: HmTitleMode =
     onBack: (() -> Unit)? = null, menus: List<HmTitleBarMenu> = emptyList(), backdrop: HmBackdropState? = null)
 ```
 
-ArkUI `Navigation` 标题栏。`Full` 高 112vp，30fp 粗体标题位于由 40vp 菜单按钮组成的 56vp 行下方；`Mini` 为单行 56vp，标题 20fp。与 ArkUI 一致，标题不会随滚动收起。
+ArkUI `Navigation` 标题栏。`Full` 高 112vp，30fp 粗体标题位于由 40vp 菜单按钮组成的 56vp 行下方；`Mini` 为单行 56vp，标题 26fp（HarmonyOS 7 实际绘制得比 20fp 令牌更大）。与 ArkUI 一致，标题不会随滚动收起。
 
 ### HmTitleBarButton
 
@@ -334,7 +334,7 @@ fun HmTabBar(labels: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier, containerColor: Color = HmTheme.colors.surface)
 ```
 
-带滑动下划线的顶部标签（`SubTabBarStyle`）。
+顶部标签（`SubTabBarStyle`）：高 56vp，16fp 标签距顶部 17vp，标签下方 8vp 处为 2vp 下划线，切换时滑动。
 
 ### HmTabs
 
@@ -351,7 +351,7 @@ fun HmSwiper(state: PagerState, pageDescription: (Int) -> String, modifier: Modi
     page: @Composable BoxScope.(Int) -> Unit)
 ```
 
-带圆点指示器的 ArkUI `Swiper`；选中的圆点拉长为胶囊。
+带圆点指示器的 ArkUI `Swiper`：6vp 圆点与 12×6vp 选中胶囊，间距 8vp，中心位于底边上方 15.67vp。
 
 ### HmStepper
 
@@ -360,7 +360,7 @@ fun HmStepper(step: Int, steps: Int, backLabel: String, nextLabel: String, onSte
     modifier: Modifier = Modifier, content: @Composable (Int) -> Unit)
 ```
 
-ArkUI `Stepper`：分步内容，附上一步与下一步操作。
+ArkUI `Stepper`：步骤内容居中显示在 48vp 控制行上方。第一步隐藏 "‹ 上一步"，最后一步隐藏 "下一步 ›"；标签为 16fp 中等字重，带 6×12vp 箭头，距边缘 24vp，按下时显示 8vp 圆角背景。
 
 ## 反馈
 

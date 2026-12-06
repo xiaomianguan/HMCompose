@@ -1,6 +1,13 @@
 package hmcompose
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -127,24 +134,31 @@ fun HmSwiper(
             }
         }
         if (state.pageCount > 1) {
-            Canvas(Modifier.align(Alignment.BottomCenter).size(width = (state.pageCount * 15).dp, height = 24.dp)) {
-                val spacing = 15.dp.toPx()
-                for (index in 0 until state.pageCount) {
-                    val offset = (index + 0.5f) * spacing
-                    val x = if (rtl) size.width - offset else offset
-                    if (index == state.currentPage) {
-                        drawRoundRect(colors.brand, Offset(x - 6.dp.toPx(), center.y - 3.dp.toPx()),
-                            Size(12.dp.toPx(), 6.dp.toPx()), CornerRadius(3.dp.toPx()),
-                        )
-                    } else {
-                        drawCircle(colors.track, 3.dp.toPx(), center.copy(x = x))
-                    }
+            // Measured on HarmonyOS 7: a 12×6vp selected pill and 6vp dots with 8vp between them, centered
+            // 15.67vp above the bottom edge; `indicator_color_selected` and `indicator_color` (#19000000).
+            val selected = if (HmTheme.dark) Color(0xFF317AF7) else Color(0xFF0A59F7)
+            val count = state.pageCount
+            Canvas(Modifier.align(Alignment.BottomCenter).padding(bottom = 12.67.dp).size(width = (12 + 6 * (count - 1) + 8 * (count - 1)).dp, height = 6.dp)) {
+                var x = 0f
+                val gap = 8.dp.toPx()
+                val dot = 6.dp.toPx()
+                for (i in 0 until count) {
+                    val index = if (rtl) count - 1 - i else i
+                    val w = if (index == state.currentPage) 12.dp.toPx() else dot
+                    drawRoundRect(if (index == state.currentPage) selected else colors.track, Offset(x, 0f), Size(w, dot), CornerRadius(dot / 2))
+                    x += w + gap
                 }
             }
         }
     }
 }
 
+/**
+ * ArkUI `Stepper`. The page content is centered above a 48vp control row; the start button ("‹ back") is
+ * hidden on the first step and the end button ("next ›") on the last. Labels are 16fp medium in
+ * `font_primary` with 6×12vp chevrons 8vp away, 24vp from the edges; buttons show
+ * `button_bg_color_pressed` on an 8vp-rounded 40vp background while pressed.
+ */
 @Composable
 fun HmStepper(
     step: Int,
@@ -157,14 +171,44 @@ fun HmStepper(
 ) {
     require(steps > 0 && step in 0 until steps) { "Step must be within the step count" }
     Column(modifier.fillMaxWidth()) {
-        content(step)
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            HmButton(backLabel, { onStepChange(step - 1) }, enabled = step > 0, style = HmButtonStyle.Text)
-            HmButton(nextLabel, { onStepChange(step + 1) }, enabled = step < steps - 1, style = HmButtonStyle.Text)
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { content(step) }
+        Box(Modifier.fillMaxWidth().height(48.dp)) {
+            if (step > 0) StepperButton(backLabel, forward = false, Modifier.align(Alignment.CenterStart)) { onStepChange(step - 1) }
+            if (step < steps - 1) StepperButton(nextLabel, forward = true, Modifier.align(Alignment.CenterEnd)) { onStepChange(step + 1) }
         }
+    }
+}
+
+@Composable
+private fun StepperButton(label: String, forward: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val colors = HmTheme.colors
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val pressColor = if (HmTheme.dark) Color(0x26FFFFFF) else Color(0x19000000)
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val arrow = @Composable {
+        Canvas(Modifier.size(12.dp, 24.dp)) {
+            val pointsRight = forward != rtl
+            val s = 1.33.dp.toPx()
+            val inner = 3.67.dp.toPx()
+            val outer = 8.33.dp.toPx()
+            val (from, tip) = if (pointsRight) inner to outer else (size.width - inner) to (size.width - outer)
+            val path = Path().apply {
+                moveTo(from, 6.67.dp.toPx()); lineTo(tip, 12.dp.toPx()); lineTo(from, 17.33.dp.toPx())
+            }
+            drawPath(path, colors.text, style = Stroke(s, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
+    }
+    Row(
+        modifier.padding(horizontal = 12.dp).height(40.dp)
+            .drawBehind { if (pressed) drawRoundRect(pressColor, cornerRadius = CornerRadius(8.dp.toPx())) }
+            .clickable(interaction, indication = null, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (!forward) arrow()
+        HmText(label, style = HmTheme.typography.body.copy(fontWeight = FontWeight.Medium), color = colors.text)
+        if (forward) arrow()
     }
 }

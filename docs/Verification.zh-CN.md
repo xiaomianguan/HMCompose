@@ -164,6 +164,25 @@ TextPicker、TimePicker（12 小时制）与 DatePicker 共用同一个滚轮列
 - DataPanel：移植自 `DataPanelModifier`。主题给出的阴影半径为 20vp，但 HarmonyOS 7 绘制的阴影很紧；根据圆环外侧的衰减拟合为 5px sigma、5px 偏移。
 - 动效：Gauge 的响应式弹簧与原生相差一帧以内。DataPanel 的扫入遵循引擎的 `SpringCurve(0, 1, 110, 17)`，在 1200ms 内播放，即按 fraction × estimate 对弹簧取样。根据原生帧拟合，estimate 为 0.96s（ζ 0.81）；曲线约在 510ms 到达终点并保持，不会过冲。在模拟器实际渲染的每一帧上，Compose 与原生相差都在 0.015 以内；点击后模拟器最初几帧会卡顿。
 
+## 对照页下方各部分、RTL 与线性 DataPanel
+
+静态画面（浅色与深色），原生页面通过 `scroll` 启动参数滚动，Compose 页面使用 `compare@N`：
+
+| 截图 | 修正前 | 修正后 |
+| --- | --- | --- |
+| 对照页顶部 | 0.07% | 0.07% |
+| 对照页，滚动 600vp | 0.04% | 0.04% |
+| 对照页底部（分页、导航、浮层） | 1.3% | 0.17%（深色 0.23%） |
+| RTL 下的 Controls | 1.4% | 0.17% |
+| 使用 Mini 标题的 AppShell | 未测量 | 0.20% |
+
+- Mini 标题：HarmonyOS 7 以 26fp 绘制，比 20fp 的 `navigation_mini_title_font_size` 令牌大 30%（在全屏 AppShell 上测得）。
+- SubTabBar：高 56vp（`subtab_top_padding` 17 + 标签 + `subtab_bottom_padding` 18）。标签大写字母顶部位于 22.3vp 处，2vp 指示条位于 45.67vp 处。此前对照目录将标签栏强制为 48vp，在 HarmonyOS 上会裁切标签；现在两侧目录都使用自然高度。
+- Swiper 指示器：12×6vp 选中胶囊与 6vp 圆点，间距 8vp，中心位于底边上方 15.67vp（Compose 此前间距为 15vp，且低 4vp）。
+- Stepper：内容居中于 48vp 控制行上方；第一步没有返回按钮；"Next" 后 8vp 处为 6×12vp 箭头（描边 1.33vp），距边缘 24vp。
+- RTL：在每个组件上设置 `direction(Rtl)` 后（ArkUI 不会继承该属性），Counter、Rating、Badge、Progress 与 TextArea 均会镜像，Compose 一致。唯一差异是 "99+" 被 Compose 的双向文本重排为 "+99"；角标数字现在使用 LTR 文本方向。
+- 线性 DataPanel：数值变化时，原生与 Compose 都在单帧内重绘（引擎的线性绘制不使用扫入动画）。
+
 ## 深色主题
 
 原生目录通过 `--ps dark 1`（应用颜色模式）强制深色；Compose 通过 `--dark` 渲染。采用实测颜色后，采样的填充色完全一致，整帧在严格的 4% 容差下有 0.19–0.5% 的像素存在差异（应用框架、分段按钮、对话框、半模态面板、带菜单的输入、Chip）。
@@ -179,6 +198,5 @@ LoadingProgress 采用 ArkUI 的深色分支：不透明白色圆环带轻微模
 - 对话框关闭动画与 Compose 录像的对比。
 - 深色模式下的选择器，以及选择器上的长距离快速惯性滑动。
 - 提示气泡的出现动画与索引条的拖动气泡。
-- 线性 DataPanel 的出现效果，以及 Counter、Rating 与 Badge 的 RTL 布局。
+- HarmonyOS 上 Stepper 的最后一步（ArkUI 可能在该处显示默认的结束标签；HmStepper 会隐藏结束按钮）。
 - 深色模式下的下拉刷新，以及在刷新阈值前松手的情况。
-- 对照标签页下方各部分（分页、导航、浮层）除初次截图外的核对。

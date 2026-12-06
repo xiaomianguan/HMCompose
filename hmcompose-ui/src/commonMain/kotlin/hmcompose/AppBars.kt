@@ -69,11 +69,14 @@ fun HmTabBar(
             labels.forEachIndexed { index, label ->
                 val selected = index == selectedIndex
                 val ink by animateColorAsState(if (selected) colors.link else colors.secondaryText, tween(150))
+                // ArkUI SubTabBarStyle: 56vp tall, 17vp above the 16fp label (`subtab_top_padding`),
+                // 8vp horizontal padding.
                 Box(
-                    Modifier.weight(1f).heightIn(min = 48.dp)
+                    Modifier.weight(1f).height(56.dp)
                         .selectable(selected, role = Role.Tab, onClick = { onSelect(index) })
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                    contentAlignment = Alignment.Center,
+                        // 17vp padding plus ArkUI's taller text line box: the label's cap top lands 22.3vp down.
+                        .padding(start = 8.dp, end = 8.dp, top = 19.33.dp),
+                    contentAlignment = Alignment.TopCenter,
                 ) {
                     HmText(label, color = ink, maxLines = 1)
                 }
@@ -82,7 +85,8 @@ fun HmTabBar(
         if (selectedIndex in labels.indices) {
             val underline = minOf(tabWidth, 52.dp)
             Box(
-                Modifier.align(Alignment.BottomStart).offset(x = offset + (tabWidth - underline) / 2)
+                // `subtab_indicator_gap` 8vp below the label: measured 45.67vp from the top on HarmonyOS 7.
+                Modifier.align(Alignment.TopStart).offset(x = offset + (tabWidth - underline) / 2, y = 45.67.dp)
                     .width(underline).height(2.dp).background(colors.brand, CircleShape),
             )
         }

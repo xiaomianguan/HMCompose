@@ -15,7 +15,7 @@ struct Charts {
         DataPanel({ values: this.alt ? [10, 30, 25] : [30, 20, 10], max: 100, type: DataPanelType.Circle }).width(140).height(140)
         DataPanel({ values: this.alt ? [80] : [50], max: 100, type: DataPanelType.Circle }).width(140).height(140)
       }
-      DataPanel({ values: [30, 20, 10, 15], max: 100, type: DataPanelType.Line }).width('100%').height(10)
+      DataPanel({ values: this.alt ? [10, 25, 20, 30] : [30, 20, 10, 15], max: 100, type: DataPanelType.Line }).width('100%').height(10)
     }
     .width('100%').height('100%').padding(20).alignItems(HorizontalAlign.Start)
     .backgroundColor($r('sys.color.background_secondary'))

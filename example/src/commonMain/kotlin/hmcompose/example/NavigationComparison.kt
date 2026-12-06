@@ -1,6 +1,7 @@
 package hmcompose.example
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,9 +42,12 @@ internal fun NavigationComparison() {
     var destination by rememberSaveable { mutableIntStateOf(0) }
     val sections = listOf("Recent", "Saved")
     val landscape = Brush.horizontalGradient(listOf(Color(0xFFA9C6FF), Color(0xFFE6C7F5), Color(0xFFA4DFD6)))
-    Column(Modifier.fillMaxWidth()) {
-        HmTitleBar("Library", mode = HmTitleMode.Mini)
-        HmTabBar(sections, category, { category = it }, containerColor = HmTheme.colors.background)
+    // Two children of the catalog column on the native side (Navigation 112vp, then Tabs), 12vp apart.
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth().height(112.dp)) {
+            HmTitleBar("Library", mode = HmTitleMode.Mini)
+            HmTabBar(sections, category, { category = it }, containerColor = HmTheme.colors.background)
+        }
         Box(Modifier.fillMaxWidth().height(170.dp)) {
             val backdrop = rememberHmBackdrop()
             Box(Modifier.fillMaxSize().hmBackdrop(backdrop).background(landscape), contentAlignment = Alignment.TopCenter) {
