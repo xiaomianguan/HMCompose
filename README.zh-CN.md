@@ -9,8 +9,8 @@ HMCompose 是一个复刻 HarmonyOS NEXT / ArkUI 设计语言的 Compose Multipl
 | 模块 | 用途 |
 | --- | --- |
 | `hmcompose-ui` | 组件库本体：主题、图标、玻璃材质、控件、列表、导航、浮层、选择器。支持 Android、桌面 JVM 与 iOS。 |
-| `example` | 共享的交互式组件目录、对照场景，以及带无界面渲染工具的桌面启动器。 |
-| `example-android` | 组件目录与场景的 Android 启动器。 |
+| `example` | 示例应用（位于 `hmcompose.example.gallery`）、对照场景，以及带无界面渲染工具的桌面启动器。 |
+| `example-android` | 示例应用与场景的 Android 启动器。 |
 | `example-arkui` | 包含相同场景的原生 ArkUI 应用，在 HarmonyOS 模拟器上作为对照基准。参见[其 README](example-arkui/README.zh-CN.md)。 |
 
 ## 快速开始
@@ -18,7 +18,7 @@ HMCompose 是一个复刻 HarmonyOS NEXT / ArkUI 设计语言的 Compose Multipl
 环境要求：JDK 17 和 Android SDK（compile SDK 37）。通过 `ANDROID_HOME` 或 `local.properties` 中的 `sdk.dir` 指定 SDK 路径。
 
 ```sh
-./gradlew :example:run                       # 桌面组件目录
+./gradlew :example:run                       # 桌面示例应用（--args="--catalog" 打开平铺式组件目录）
 ./gradlew :example-android:assembleRelease   # 优化后的 Android 构建（使用调试密钥签名）
 ./gradlew :example-android:assembleDebug     # Android 调试构建
 ```
@@ -65,6 +65,17 @@ HmTheme {
 | 文本与手势 | `HmHyperlink`、`HmMarquee`、`HmPatternLock` |
 | 浮层 | `HmAlertDialog`、`HmBottomSheet`、`HmDropdownMenu`、`HmPopupTip`、`HmOverlay` |
 | 玻璃与动效 | `HmGlass`、`Modifier.hmBackdrop`、`HmOverscroll`、`HmScrollDefaults`、`HmSymbolEffects` |
+
+### 示例应用
+
+示例应用参照 miuix 示例的布局：悬浮玻璃标签栏下有四个页面（首页、图标、颜色、设置），每个页面带大标题，其他页面从右侧滑入叠加在上方。
+
+- **首页**按分区展示全部组件：按钮、选择控件、标签与分段按钮、输入、进度、选择器（在底部面板中）、浮层与分页。“更多页面”可打开下拉刷新、图表、图案锁、带字母索引条的联系人列表、文字样式和“关于”。
+- **图标**展示所选图标包（HarmonyOS Symbol、Solar 或 MingCute）中的全部 `HmIcon`。
+- **颜色**列出主题中各颜色角色在当前模式下的取值。
+- **设置**可在跟随系统、浅色和深色之间切换，并选择图标包。
+
+在 Android 上，系统返回手势会先关闭对话框和底部面板，再返回上一页。
 
 [组件参考](docs/Components.zh-CN.md)列出了全部参数和示例。[使用指南](docs/Guide.zh-CN.md)介绍主题、图标、玻璃材质、滚动和浮层。
 

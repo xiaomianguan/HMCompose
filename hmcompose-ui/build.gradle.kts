@@ -28,6 +28,9 @@ kotlin {
         implementation(libs.compose.components.resources)
         implementation(libs.compose.animation)
     }
+    sourceSets.androidMain.dependencies {
+        implementation(libs.androidx.activity.compose)
+    }
 }
 
 compose.resources {

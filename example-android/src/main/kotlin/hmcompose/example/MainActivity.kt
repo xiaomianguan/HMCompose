@@ -52,7 +52,18 @@ class MainActivity : ComponentActivity() {
                 intent.getStringExtra("scene")?.startsWith("overlay-") == true ->
                     HmTheme(dark = dark) { OverlaysScene(intent.getStringExtra("scene")!!.removePrefix("overlay-")) }
                 intent.getBooleanExtra("compare", false) -> ComparisonCatalog()
-                else -> Catalog()
+                intent.getBooleanExtra("catalog", false) -> Catalog()
+                else -> {
+                    val navigator = hmcompose.example.gallery.rememberSampleNavigator()
+                    androidx.activity.compose.BackHandler(navigator.canPop) { navigator.pop() }
+                    hmcompose.example.gallery.SampleApp(navigator, onDarkChange = { appDark ->
+                        window.setBackgroundDrawable(ColorDrawable((if (appDark) hmDarkColors() else hmLightColors()).background.toArgb()))
+                        WindowCompat.getInsetsController(window, window.decorView).apply {
+                            isAppearanceLightStatusBars = !appDark
+                            isAppearanceLightNavigationBars = !appDark
+                        }
+                    })
+                }
             }
         }
     }

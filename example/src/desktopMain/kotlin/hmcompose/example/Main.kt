@@ -78,7 +78,8 @@ fun main(args: Array<String>) {
             when {
                 shell >= 0 -> HmTheme { AppShell(args.getOrNull(shell + 1)?.toIntOrNull() ?: 3) }
                 compare -> ComparisonCatalog()
-                else -> Catalog()
+                "--catalog" in args -> Catalog()
+                else -> hmcompose.example.gallery.SampleApp()
             }
         }
     }
@@ -87,6 +88,13 @@ fun main(args: Array<String>) {
 @Composable
 private fun Scene(name: String) {
     when {
+        name.startsWith("sample") -> {
+            // sample[:tab][:Route], e.g. sample:2 or sample:0:Refresh
+            val parts = name.split(":")
+            val navigator = hmcompose.example.gallery.rememberSampleNavigator()
+            parts.getOrNull(2)?.let { r -> androidx.compose.runtime.remember { navigator.push(hmcompose.example.gallery.Route.valueOf(r)); 0 } }
+            hmcompose.example.gallery.SampleApp(navigator, parts.getOrNull(1)?.toIntOrNull() ?: 0, if (HmTheme.dark) 2 else 1)
+        }
         name == "compare" -> ComparisonCatalog(dark = HmTheme.dark)
         name.startsWith("compare@") -> ComparisonCatalog(name.substringAfter("@").toInt(), HmTheme.dark)
         name == "controls-rtl" -> CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { ControlsScene() }

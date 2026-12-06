@@ -74,7 +74,7 @@ Scenes: `compare`, `shell` (or `shell2`–`shell5`), `spinner`, `segments`, `ove
 
 `--record` takes an optional crop, `WxH+X+Y`, after the gesture. A tap presses at 0ms and releases at 230ms. `drag:x1,y1,x2,y2,ms` moves linearly and releases; `drags:` takes several segments of `x1,y1,x2,y2,startMs,durationMs` separated by `;`. Touch input is used, so scrollables respond as on a phone. Each run writes `frame-NNN.png` and `times.txt`.
 
-`--compare` and `--shell [tabs]` open a phone-sized window instead.
+`--compare` and `--shell [tabs]` open a phone-sized window instead; with no arguments the launcher opens the sample app, and `--catalog` opens the flat catalog. The sample app renders headlessly as `sample[:tab][:Route]`, for example `sample:2` or `sample:0:Refresh`.
 
 On Android, launch the same scenes with intent extras:
 

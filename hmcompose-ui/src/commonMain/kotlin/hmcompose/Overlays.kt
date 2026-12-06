@@ -176,6 +176,8 @@ fun HmAlertDialog(
     buttons: List<HmDialogButton> = emptyList(),
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
+    // The system back gesture dismisses the dialog, as with ArkUI's dialogs.
+    HmBackHandler(enabled = visible, onBack = onDismissRequest)
     OverlayLifetime(visible) { shown, onExited ->
         val scale = remember { Animatable(DialogEnterScale) }
         val alpha = remember { Animatable(0f) }
@@ -419,6 +421,7 @@ fun HmBottomSheet(
     size: HmSheetSize = HmSheetSize.Medium,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    HmBackHandler(enabled = visible, onBack = onDismissRequest)
     AnimatedOverlay(visible) { state ->
         val transition = rememberTransition(state, "Sheet")
         val progress by transition.animateFloat(

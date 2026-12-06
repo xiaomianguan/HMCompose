@@ -74,7 +74,7 @@ hdc -t 127.0.0.1:15555 shell aa start -b org.hmcompose.arkuicatalog -a EntryAbil
 
 `--record` 可在手势之后附加裁剪区域 `WxH+X+Y`。点击在 0ms 按下、230ms 抬起。`drag:x1,y1,x2,y2,ms` 线性移动后抬起；`drags:` 接受多段 `x1,y1,x2,y2,startMs,durationMs`，以 `;` 分隔。输入类型为触摸，因此可滚动组件的响应与手机一致。每次运行输出 `frame-NNN.png` 与 `times.txt`。
 
-`--compare` 和 `--shell [tabs]` 则打开手机尺寸的窗口。
+`--compare` 和 `--shell [tabs]` 则打开手机尺寸的窗口；不带参数时启动器打开示例应用，`--catalog` 打开平铺式组件目录。示例应用可按 `sample[:tab][:Route]` 无界面渲染，例如 `sample:2` 或 `sample:0:Refresh`。
 
 在 Android 上，用 Intent 附加参数启动相同场景：
 

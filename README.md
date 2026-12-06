@@ -9,8 +9,8 @@ It is an open-source, non-commercial research project. It is not affiliated with
 | Module | Purpose |
 | --- | --- |
 | `hmcompose-ui` | The library: theme, icons, glass, controls, lists, navigation, overlays, pickers. Targets Android, desktop JVM, and iOS. |
-| `example` | Shared interactive catalog, comparison scenes, and the desktop launcher with headless rendering tools. |
-| `example-android` | Android launcher for the catalog and scenes. |
+| `example` | The sample app (in `hmcompose.example.gallery`), the comparison scenes, and the desktop launcher with headless rendering tools. |
+| `example-android` | Android launcher for the sample app and scenes. |
 | `example-arkui` | Native ArkUI app with the same scenes, used as the reference on the HarmonyOS emulator. See [its README](example-arkui/README.md). |
 
 ## Quick start
@@ -18,7 +18,7 @@ It is an open-source, non-commercial research project. It is not affiliated with
 Requirements: JDK 17 and the Android SDK (compile SDK 37). Point `ANDROID_HOME` or `sdk.dir` in `local.properties` at your SDK.
 
 ```sh
-./gradlew :example:run                       # desktop catalog
+./gradlew :example:run                       # desktop sample app (--args="--catalog" for the flat catalog)
 ./gradlew :example-android:assembleRelease   # optimized Android build (signed with the debug key)
 ./gradlew :example-android:assembleDebug     # debug Android build
 ```
@@ -65,6 +65,17 @@ HmTheme {
 | Text and gestures | `HmHyperlink`, `HmMarquee`, `HmPatternLock` |
 | Overlays | `HmAlertDialog`, `HmBottomSheet`, `HmDropdownMenu`, `HmPopupTip`, `HmOverlay` |
 | Glass and motion | `HmGlass`, `Modifier.hmBackdrop`, `HmOverscroll`, `HmScrollDefaults`, `HmSymbolEffects` |
+
+### Sample app
+
+The sample app follows the layout of the miuix sample: a floating glass tab bar over four pages (Home, Icons, Colors, Settings), each with a large title, and pages that slide in on top of them.
+
+- **Home** shows every component family in sections: buttons, selection, chips and segments, input, progress, pickers (in bottom sheets), overlays, and paging. "More pages" opens pull to refresh, charts, the pattern lock, a contact list with an alphabet indexer, text styles, and About.
+- **Icons** shows every `HmIcon` in the selected pack (HarmonyOS Symbol, Solar, or MingCute).
+- **Colors** lists the theme's color roles with their values in the current mode.
+- **Settings** switches between system, light, and dark themes and selects the icon pack.
+
+On Android the system back gesture closes dialogs and sheets first, then pops the pushed page.
 
 The [component reference](docs/Components.md) lists every parameter with examples. The [guide](docs/Guide.md) covers theming, icons, glass, scrolling, and overlays.
 
