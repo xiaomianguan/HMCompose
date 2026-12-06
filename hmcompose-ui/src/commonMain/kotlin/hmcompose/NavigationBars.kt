@@ -47,6 +47,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
@@ -243,14 +249,22 @@ private fun TitleBarButton(
         shadowOffset = 2.dp,
         shadowColor = if (dark) Color(0x33000000) else Color(0x14000000),
     )
+    // Measured on Gallery's title-bar buttons (HarmonyOS 7): no tint; while pressed the icon fades
+    // toward 40% opacity (fast at first, ≈400ms), and returns within ≈200ms of release.
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val pressFade by animateFloatAsState(
+        if (pressed) 0.4f else 1f,
+        tween(if (pressed) 400 else 200, easing = LinearOutSlowInEasing),
+    )
     HmGlass(backdrop, modifier.size(40.dp), CircleShape, material) {
         Box(
-            Modifier.matchParentSize().clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+            Modifier.matchParentSize().clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
             HmIcon(
                 icon, description,
-                Modifier.offset(x = shift).graphicsLayer { if (mirrored) scaleX = -1f },
+                Modifier.offset(x = shift).graphicsLayer { if (mirrored) scaleX = -1f; alpha = pressFade },
                 size = iconSize,
                 tint = colors.text.copy(alpha = if (enabled) colors.text.alpha else 0.4f),
             )
@@ -294,16 +308,30 @@ fun HmFloatingTabBar(
     if (items.isEmpty()) return
     val colors = HmTheme.colors
     val density = LocalDensity.current
-    // ImmersiveMaterial(interactive = true): the whole bar shrinks while pressed (≈0.986× measured
-    // on HarmonyOS 7, applied within a frame) and springs back on release.
+    // Measured on Gallery's HDS tab bar (HarmonyOS 7): pressing stretches the bar toward the finger,
+    // the end nearest the touch moving out ≈3vp over ≈130ms, and it springs back on release.
     val press = remember { MutableInteractionSource() }
     val pressed by press.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.986f else 1f, spring(dampingRatio = 1f, stiffness = 3000f))
+    val stretch by animateFloatAsState(if (pressed) 1f else 0f, spring(dampingRatio = 1f, stiffness = 900f))
+    var touchFraction by remember { mutableFloatStateOf(0.5f) }
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
         val width = HmBottomTabsDefaults.barWidth(items.size, maxWidth - HmBottomTabsDefaults.BarSideMargin * 2)
+        val extra = 3.6.dp * stretch
+        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
         HmGlass(
             backdrop,
-            Modifier.width(width).height(HmBottomTabsDefaults.BarHeight).graphicsLayer { scaleX = scale; scaleY = scale },
+            Modifier
+                .offset(x = extra * (touchFraction - 0.5f) * (if (rtl) -1f else 1f))
+                .width(width + extra).height(HmBottomTabsDefaults.BarHeight)
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val down = event.changes.firstOrNull { it.pressed && !it.previousPressed } ?: continue
+                            touchFraction = (down.position.x / size.width).coerceIn(0f, 1f)
+                        }
+                    }
+                },
             CircleShape,
             material,
         ) {

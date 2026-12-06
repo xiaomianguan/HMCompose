@@ -83,7 +83,8 @@ fun HmButton(
     val pressed by interaction.collectIsPressedAsState()
     val focused by interaction.collectIsFocusedAsState()
     val pressedColor = if (HmTheme.dark) Color(0x26FFFFFF) else Color(0x19000000)
-    val overlay by animateColorAsState(if (pressed) pressedColor else Color.Transparent, tween(100))
+    // Measured on the Files app's buttons: 10% black within ≈80ms of the press, cleared ≈80ms after release.
+    val overlay by animateColorAsState(if (pressed) pressedColor else Color.Transparent, tween(80))
     // ArkUI buttons lay out at their visible size (40vp, or 28vp small) with no larger touch box.
     Box(
         modifier

@@ -48,6 +48,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
@@ -222,10 +225,12 @@ internal fun DialogHost(
                 onExited()
             }
         }
+        // The card's untransformed position, for its glass sample (see LocalHmGlassOrigin).
+        var cardOrigin by remember { mutableStateOf(Offset.Zero) }
         Box(Modifier.fillMaxSize()) {
             Scrim(mask.value, if (dismissOnMask) onDismissRequest else null)
-            card(
-                Modifier.align(Alignment.Center).graphicsLayer {
+            CompositionLocalProvider(LocalHmGlassOrigin provides { cardOrigin }) { card(
+                Modifier.align(Alignment.Center).onGloballyPositioned { cardOrigin = it.positionInRoot() }.graphicsLayer {
                     this.alpha = alpha.value
                     scaleX = scale.value
                     scaleY = scale.value
@@ -233,7 +238,7 @@ internal fun DialogHost(
                     // closing shrinks about the center.
                     transformOrigin = if (exiting) TransformOrigin.Center else TransformOrigin(0.5f, 1.1f)
                 },
-            )
+            ) }
         }
     }
 }
@@ -281,7 +286,7 @@ internal fun DialogCard(
     Column(
         modifier.padding(horizontal = 16.dp).widthIn(max = 400.dp).fillMaxWidth()
             .semantics { dialog() }
-            .dropShadow(shape, Shadow(32.dp, Color(if (dark) 0x40000000 else 0x1A000000), offset = DpOffset(0.dp, 8.dp)))
+            .hmShadowLayer(48.dp, shape, Shadow(32.dp, Color(if (dark) 0x40000000 else 0x1A000000), offset = DpOffset(0.dp, 8.dp)))
             // Measured against Gallery's dialogs: the card color at ≈91.5% over the content beneath,
             // blurred at σ ≈ 10vp (fit rms ≈1 level).
             .hmGlassFill(LocalHmRootBackdrop.current, shape, dialogMaterial(dark))

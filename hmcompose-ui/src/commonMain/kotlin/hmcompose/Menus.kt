@@ -24,6 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -128,8 +129,10 @@ fun BoxScope.HmDropdownMenu(
             val gap = with(density) { 8.dp.roundToPx() }
             Layout(
                 content = {
-                    MenuSurface(
-                        modifier.graphicsLayer {
+                    // Its untransformed position, so the glass sample isn't re-blurred every frame of the scale.
+                    var surfaceOrigin by remember { mutableStateOf(Offset.Zero) }
+                    CompositionLocalProvider(LocalHmGlassOrigin provides { surfaceOrigin }) { MenuSurface(
+                        modifier.onGloballyPositioned { surfaceOrigin = it.positionInRoot() }.graphicsLayer {
                             this.alpha = alpha.value
                             scaleX = scale.value
                             scaleY = scale.value
@@ -141,7 +144,7 @@ fun BoxScope.HmDropdownMenu(
                             translationY = dy.dp.toPx()
                         },
                         items, selectedIndex, onDismissRequest, backdrop,
-                    )
+                    ) }
                 },
             ) { measurables, constraints ->
                 val p = measurables.first().measure(constraints.copy(minWidth = 0, minHeight = 0))
@@ -211,7 +214,7 @@ private fun MenuSurface(
 ) {
     val colors = HmTheme.colors
     val shape = RoundedCornerShape(20.dp)
-    HmGlass(backdrop, modifier.width(IntrinsicSize.Max).widthIn(min = 144.dp, max = 280.dp).heightIn(max = 400.dp), shape, menuMaterial()) {
+    GlassSurface(backdrop, modifier.width(IntrinsicSize.Max).widthIn(min = 144.dp, max = 280.dp).heightIn(max = 400.dp), shape, menuMaterial(), cacheShadow = true) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 4.dp)) {
             items.forEachIndexed { index, item ->
                 if (index > 0) {

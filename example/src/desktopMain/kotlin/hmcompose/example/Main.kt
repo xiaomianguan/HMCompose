@@ -112,6 +112,7 @@ private fun Scene(name: String) {
         name == "forms" -> FormsScene()
         name == "paging" -> PagingScene()
         name == "hdsnav" -> HdsNavScene()
+        name == "segv2" -> SegV2Scene()
         name == "tip" -> TipScene()
         name == "hdstab" -> HdsTabScene()
         name == "hdstab-wide" -> HdsTabScene(wide = true)

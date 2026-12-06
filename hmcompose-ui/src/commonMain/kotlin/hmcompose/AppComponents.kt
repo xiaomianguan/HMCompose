@@ -101,6 +101,10 @@ private fun Modifier.hmScrollbarImpl(
                 if (!shown) {
                     snapshotFlow { scrollable() }.first { it }
                     shown = true
+                    // Natively the flash comes ≈600ms after the page appears, once its transition is
+                    // over (which also keeps it from re-rendering a page mid-transition).
+                    val start = withFrameMillis { it }
+                    while (withFrameMillis { it } - start < 600) Unit
                     alpha.animateTo(1f, tween(200, easing = Sharp))
                 }
                 if (alpha.value > 0f) {

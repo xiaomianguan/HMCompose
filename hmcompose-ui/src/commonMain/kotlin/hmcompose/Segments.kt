@@ -82,10 +82,11 @@ fun HmSubHeader(
 enum class HmSegmentStyle { Tab, Capsule }
 
 /**
- * ArkUI advanced `SegmentButton` (single selection). Tokens from `libsegmentbutton` on HarmonyOS 7:
- * backboard #19000000 (measured), 2vp inner padding (`padding_level1`), 28vp minimum
- * item height, container radius 20vp / selected radius 18vp, 14fp text (`font_secondary`, regular)
- * turning `font_primary` medium on the white pill (tab) or white on the brand pill (capsule).
+ * ArkUI `SegmentButtonV2` (single selection), the version first-party apps use (Contacts). Measured on
+ * HarmonyOS 7 (`SegV2.ets`): a 40vp track (#0C000000; dark: white at 10%) with the selected pill
+ * inset 3vp; the tab pill is white (dark: #666666) and the capsule pill brand-colored; 14fp labels,
+ * 70% black (dark: 70% white) when unselected and black (dark: white) on the tab pill or white on the
+ * capsule pill. (The original SegmentButton's dark tab pill was light grey under near-white text.)
  * The selected pill slides with ArkUI `springMotion(0.347, 0.99)` (stiffness ≈328, ζ 0.99), which
  * matches the slide recorded on the emulator (≈0.45 of the distance after 84ms, settled by ≈400ms).
  */
@@ -100,38 +101,34 @@ fun HmSegmentButton(
     if (items.isEmpty()) return
     val colors = HmTheme.colors
     val dark = HmTheme.dark
-    // Measured #19000000 on HarmonyOS 7 (`comp_background_secondary`); the token table resolves
-    // `segment_button_backboard_color` to #0C000000, which renders visibly lighter.
-    val backboard = if (dark) Color(0x30FFFFFF) else Color(0x19000000) // both measured
+    val backboard = if (dark) Color(0x19FFFFFF) else Color(0x0C000000)
     val pill = when (style) {
-        HmSegmentStyle.Tab -> if (dark) Color(0xFFE5E5E5) else Color.White
+        HmSegmentStyle.Tab -> if (dark) Color(0xFF666666) else Color.White
         HmSegmentStyle.Capsule -> colors.brand
     }
     BoxWithConstraints(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(backboard).padding(2.dp),
+        modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(backboard).padding(3.dp),
     ) {
         val itemWidth = maxWidth / items.size
         val offset by animateDpAsState(itemWidth * selectedIndex.coerceIn(items.indices), spring(dampingRatio = 0.99f, stiffness = 327.9f))
         Box(
             Modifier.matchParentSize().wrapContentSize(Alignment.CenterStart).offset(x = offset)
                 .width(itemWidth).fillMaxHeight()
-                .dropShadow(RoundedCornerShape(18.dp), Shadow(4.dp, Color(if (style == HmSegmentStyle.Tab) 0x14000000 else 0x00000000), offset = DpOffset(0.dp, 1.dp)))
-                .clip(RoundedCornerShape(18.dp)).background(pill),
+                .dropShadow(RoundedCornerShape(17.dp), Shadow(4.dp, Color(if (style == HmSegmentStyle.Tab) 0x14000000 else 0x00000000), offset = DpOffset(0.dp, 1.dp)))
+                .clip(RoundedCornerShape(17.dp)).background(pill),
         )
         Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.Center) {
             items.forEachIndexed { index, label ->
                 val selected = index == selectedIndex
                 val ink = when {
-                    !selected -> colors.secondaryText
-                    style == HmSegmentStyle.Capsule -> if (dark) Color(0xFFE5E5E5) else Color.White
-                    // HarmonyOS 7 keeps `segment_button_checked_text_color` (#DBFFFFFF) on the light
-                    // dark-mode pill, so the selected label is barely visible; reproduced as rendered.
-                    else -> colors.text
+                    !selected -> if (dark) Color(0xB3FFFFFF) else Color(0xB3000000)
+                    style == HmSegmentStyle.Capsule -> Color.White
+                    else -> if (dark) Color.White else Color.Black
                 }
                 Box(
-                    Modifier.weight(1f).heightIn(min = 28.dp).clip(RoundedCornerShape(18.dp))
+                    Modifier.weight(1f).heightIn(min = 34.dp).clip(RoundedCornerShape(17.dp))
                         .selectable(selected, role = Role.Tab, onClick = { onSelect(index) })
-                        .padding(horizontal = 8.dp, vertical = if (style == HmSegmentStyle.Capsule) 6.dp else 4.dp),
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     HmText(

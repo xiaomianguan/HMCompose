@@ -123,10 +123,15 @@ internal fun Modifier.hmGlassFill(backdrop: HmBackdropState?, shape: Shape, mate
     if (backdrop == null) return this.background(material.fallback, shape)
     val sample = rememberGraphicsLayer()
     val cache = remember { SampleCache() }
-    var origin by remember { mutableStateOf(Offset.Zero) }
+    var measured by remember { mutableStateOf(Offset.Zero) }
+    // An animating overlay (dialogs scale while opening) provides its untransformed position: the
+    // transformed one changes every frame and would re-blur the sample (and re-render the cached
+    // shadow layer) on every frame of the animation.
+    val fixed = LocalHmGlassOrigin.current
     return this
-        .onGloballyPositioned { origin = it.positionInRoot() }
+        .onGloballyPositioned { measured = it.positionInRoot() }
         .drawBehind {
+            val origin = fixed?.invoke() ?: measured
             val version = backdrop.version // redraw whenever the backdrop is re-recorded
             val radius = material.blurRadius.toPx()
             val pad = ceil(radius * 2).toInt()
@@ -178,9 +183,26 @@ fun HmGlass(
     shape: Shape = RoundedCornerShape(24.dp),
     material: HmGlassMaterial = HmGlassDefaults.regular(),
     content: @Composable BoxScope.() -> Unit,
+) = GlassSurface(backdrop, modifier, shape, material, cacheShadow = false, content)
+
+/**
+ * [HmGlass] body. With [cacheShadow] the surface and its shadow render into one cached offscreen
+ * layer, which suits surfaces that scale or fade (menus); static surfaces (the tab bar) keep a plain
+ * shadow, since the cached layer would re-render whenever the content beneath changes.
+ */
+@Composable
+internal fun GlassSurface(
+    backdrop: HmBackdropState?,
+    modifier: Modifier,
+    shape: Shape,
+    material: HmGlassMaterial,
+    cacheShadow: Boolean,
+    content: @Composable BoxScope.() -> Unit,
 ) {
     val shadow = if (material.shadowColor.alpha > 0f) {
-        Modifier.dropShadow(shape, Shadow(material.shadowRadius, material.shadowColor, offset = DpOffset(0.dp, material.shadowOffset)))
+        val shadow = Shadow(material.shadowRadius, material.shadowColor, offset = DpOffset(0.dp, material.shadowOffset))
+        if (cacheShadow) Modifier.hmShadowLayer(material.shadowRadius + material.shadowOffset, shape, shadow)
+        else Modifier.dropShadow(shape, shadow)
     } else {
         Modifier
     }
@@ -190,6 +212,9 @@ fun HmGlass(
         content = content,
     )
 }
+
+/** Overrides where [hmGlassFill] thinks it is (root coordinates), for surfaces under an animated transform. */
+internal val LocalHmGlassOrigin = androidx.compose.runtime.staticCompositionLocalOf<(() -> Offset)?> { null }
 
 /** Resolution divisor for glass blurs (see [hmGlassFill]). */
 private const val GlassDownsample = 4f

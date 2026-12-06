@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -121,7 +122,16 @@ fun <T : Any> HmNavHost(
                             } else Modifier,
                         ),
                 ) {
-                    holder.SaveableStateProvider(entry) { content(entry) }
+                    // During a transition each page renders into a cached offscreen layer: the clip, dim and
+                    // translation above then only move a texture (re-rendering both pages every frame cost
+                    // 8–11ms of GPU time per frame on a Moto G54). At rest pages render directly.
+                    Box(
+                        Modifier.fillMaxSize().graphicsLayer {
+                            compositingStrategy = if (current != null) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+                        },
+                    ) {
+                        holder.SaveableStateProvider(entry) { content(entry) }
+                    }
                 }
             }
         }
