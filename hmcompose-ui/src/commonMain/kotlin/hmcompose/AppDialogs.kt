@@ -172,11 +172,17 @@ fun HmProgressDialog(
  * Tapping the mask doesn't dismiss it; the system back gesture calls [onDismissRequest].
  */
 @Composable
-fun HmLoadingDialog(visible: Boolean, message: String, onDismissRequest: () -> Unit = {}) {
+fun HmLoadingDialog(
+    visible: Boolean,
+    message: String,
+    onDismissRequest: () -> Unit = {},
+    /** Text buttons under it (a Cancel), as far below the text as an untitled alert's are below its message. */
+    buttons: List<HmDialogButton> = emptyList(),
+) {
     val colors = HmTheme.colors
     DialogHost(visible, onDismissRequest, dismissOnMask = false) { modifier ->
         DialogCard(
-            modifier, null, null, emptyList(), onDismissRequest,
+            modifier, null, null, buttons, onDismissRequest,
             content = {
                 // DialogCard adds 24vp below content without buttons.
                 Box(Modifier.fillMaxWidth().height(72.dp)) {
@@ -185,6 +191,8 @@ fun HmLoadingDialog(visible: Boolean, message: String, onDismissRequest: () -> U
                     HmLoadingProgress(Modifier.align(Alignment.TopEnd).offset(y = 29.67.dp), size = 40.dp)
                 }
             },
+            // The untitled alert's 37.33vp from the message baseline (53.33vp) to the buttons'.
+            buttonsBelowContent = (53.33 + 37.33 - 72).dp,
         )
     }
 }
