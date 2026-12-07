@@ -54,8 +54,9 @@ enum class HmScrollEffect {
      * HDS `GRADIENT_BLUR` with the adaptive system material, as the Settings and Gallery apps use.
      * Measured on HarmonyOS 7 (`HdsNav.ets`, variant `settings`): the status bar strip turns opaque page
      * color; below it a progressive blur (σ ≈ 2.2vp, easing to 0 about 82vp further down, 32vp past a
-     * 56vp title row) runs under a page-colored wash (≈86% → a ≈75% plateau → 0; dark: black, ≈57% →
-     * 38% → 0). It fades in over the first 8vp of scrolling (`blurEffectiveEndOffset`).
+     * 56vp title row) runs under a page-colored wash (≈86% → a ≈75% plateau → 0). In dark mode (measured in
+     * the Settings app) there is no opaque strip: a black wash of ≈41% covers the status bar and eases
+     * from ≈38% to 0 below it, over the same blur. It fades in over the first 8vp of scrolling (`blurEffectiveEndOffset`).
      */
     GradientBlur,
 }
@@ -128,7 +129,9 @@ private class ScrollEffectState {
  */
 private val WashStopsVp = floatArrayOf(0f, 5f, 17f, 25f, 33f, 41f, 49f, 57f, 65f, 73f, 82f)
 private val WashLight = floatArrayOf(0.86f, 0.79f, 0.75f, 0.71f, 0.63f, 0.53f, 0.40f, 0.25f, 0.13f, 0.05f, 0f)
-private val WashDark = floatArrayOf(0.57f, 0.41f, 0.38f, 0.35f, 0.32f, 0.27f, 0.20f, 0.13f, 0.06f, 0.02f, 0f)
+// Dark: the Settings app measures ≈40% black through the status bar and just below it (a #191919
+// card reads 15); there is no opaque strip, so the wash and blur continue to the top of the screen.
+private val WashDark = floatArrayOf(0.41f, 0.41f, 0.38f, 0.35f, 0.32f, 0.27f, 0.20f, 0.13f, 0.06f, 0.02f, 0f)
 private val SigmaStopsVp = floatArrayOf(0f, 30f, 46f, 54f, 62f, 68f, 72f, 75f)
 private val SigmaVp = floatArrayOf(2.2f, 1.9f, 1.45f, 1.1f, 0.75f, 0.4f, 0.15f, 0f)
 
@@ -147,8 +150,8 @@ private val Levels = floatArrayOf(0.73f, 1.47f, 2.2f)
 private val EffectReachVp = 82f
 
 /**
- * Draws HDS's gradient-blur scroll effect over the top of this content: an opaque status-bar strip,
- * then a progressive blur and wash that end [EffectReachVp] below the status bar (shifted by however
+ * Draws HDS's gradient-blur scroll effect over the top of this content: an opaque status-bar strip in
+ * light mode (dark mode continues the blur and wash through the status bar), then a progressive blur and wash that end [EffectReachVp] below the status bar (shifted by however
  * much the title bar is taller than a single 56vp row).
  */
 @Composable
@@ -191,9 +194,10 @@ internal fun Modifier.hmGradientBlur(
         // content at 85% (measured: ≈15% of the sharp detail shows through even at full blur).
         // It runs at half resolution and is scaled back up: the same result for a blur this soft, for a
         // quarter of the GPU work (full resolution saturated a mid-range phone's GPU).
-        // The status-bar strip is hidden under the opaque wash, so the blurred band starts just above the
-        // status bar's edge (12vp of margin for the blur's reach).
-        val cut = max(0f, start - 12f * vp).toInt()
+        // In light mode the status-bar strip is hidden under the opaque wash, so the blurred band starts
+        // just above the status bar's edge (12vp of margin for the blur's reach). In dark mode the blurred
+        // content shows through the status bar, so the band reaches the top.
+        val cut = if (dark) 0 else max(0f, start - 12f * vp).toInt()
         val halfBand = IntSize(ceil(bandSize.width / BlurDownsample).toInt(), ceil((bandSize.height - cut) / BlurDownsample).toInt())
         val fxKey = FxKey(start - cut, vp, k, halfBand)
         if (cache.fxKey != fxKey) {
@@ -246,7 +250,7 @@ internal fun Modifier.hmGradientBlur(
             }
             drawLayer(masked)
         }
-        // Wash: opaque over the status bar, then the measured profile.
+        // Wash: over the status bar (opaque in light mode), then the measured profile.
         clipRect(bottom = end) { drawRect(cache.wash, size = Size(size.width, end)) }
     }
 }
@@ -275,12 +279,13 @@ private fun fallbackMask(start: Float, end: Float, k: Float, vp: Float): Brush {
     return Brush.verticalGradient(*stops, startY = 0f, endY = end)
 }
 
-/** The wash: opaque over the status bar, then the measured profile. */
+/** The wash: over the status bar (opaque in light mode, the profile's top value in dark), then the measured profile. */
 private fun washBrush(start: Float, end: Float, k: Float, vp: Float, wash: Color, dark: Boolean): Brush {
     val profile = if (dark) WashDark else WashLight
     val stops = ArrayList<Pair<Float, Color>>()
-    stops += 0f to wash.copy(alpha = k)
-    stops += (start / end) to wash.copy(alpha = k)
+    val top = if (dark) profile[0] else 1f
+    stops += 0f to wash.copy(alpha = top * k)
+    stops += (start / end) to wash.copy(alpha = top * k)
     for (j in WashStopsVp.indices) {
         val y = start + WashStopsVp[j] * vp
         stops += (y / end).coerceIn(0f, 1f) to wash.copy(alpha = profile[j] * k)

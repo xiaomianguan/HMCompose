@@ -401,8 +401,8 @@ A page laid out like first-party HarmonyOS apps (HdsNavigation in Settings and G
 
 `GradientBlur` is HDS's `GRADIENT_BLUR` with the adaptive system material. It's drawn with a variable-radius Gaussian shader (AGSL on Android 13+, SkSL on other platforms) at half resolution. On a Moto G54, scrolling under it renders at an 11ms median frame time; 10.7% of frames miss their deadline, against 3% without the effect. Android 12 falls back to a single masked blur level. Its profile, measured against an HdsNavigation over test stripes and the Settings app:
 
-- The status bar strip turns opaque page color.
-- Below it, content is progressively blurred (σ ≈ 2.2vp, easing to 0 about 75vp further down) under a page-colored wash. The wash runs ≈86% → a ≈75% plateau → 0 by ≈82vp. In dark mode it's black, ≈57% → 38% → 0.
+- In light mode the status bar strip turns opaque page color. In dark mode (measured in the Settings app) there is no opaque strip: the blur and a ≈41% black wash continue through the status bar, so it blends into the gradient.
+- Below it, content is progressively blurred (σ ≈ 2.2vp, easing to 0 about 75vp further down) under a page-colored wash. The wash runs ≈86% → a ≈75% plateau → 0 by ≈82vp. In dark mode it's black, ≈41% → 38% → 0.
 - About 15% of the fine detail shows through even where the blur is strongest.
 - The effect fades in over the first 8vp of scrolling.
 
