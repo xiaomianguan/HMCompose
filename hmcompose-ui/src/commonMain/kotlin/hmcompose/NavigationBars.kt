@@ -80,7 +80,7 @@ import kotlin.math.pow
 enum class HmTitleMode { Full, Mini, Free }
 
 @Immutable
-data class HmTitleBarMenu(val icon: HmIcon, val label: String, val onClick: () -> Unit)
+data class HmTitleBarMenu(val icon: HmIcon, val label: String, val onClick: () -> Unit, val enabled: Boolean = true)
 
 /**
  * Scroll state of a [HmTitleMode.Free] title bar. Attach [nestedScrollConnection] to the scrolling content
@@ -156,6 +156,8 @@ fun HmTitleBar(
      * like EditableTitleBar's; [HmIcon.Back] gives bare ArkUI Navigation's arrow.
      */
     backIcon: HmIcon = HmIcon.Chevron,
+    /** Accessibility label of the [onBack] button; defaults to "Back" ("Cancel" for [HmIcon.Close]). */
+    backDescription: String? = null,
 ) {
     val colors = HmTheme.colors
     val density = LocalDensity.current
@@ -179,7 +181,7 @@ fun HmTitleBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (onBack != null) {
-                val description = if (backIcon == HmIcon.Close) "Cancel" else "Back"
+                val description = backDescription ?: if (backIcon == HmIcon.Close) "Cancel" else "Back"
                 when (backIcon) {
                     // Measured in Settings: a 16.7vp-tall chevron, the same glyph as EditableTitleBar's.
                     HmIcon.Chevron -> TitleBarButton(backIcon, description, onBack, Modifier, true, backdrop, iconSize = 30.75.dp, mirrored = true, shift = (-1.33).dp)
@@ -189,14 +191,14 @@ fun HmTitleBar(
             Spacer(Modifier.weight(1f))
             shown.forEachIndexed { index, menu ->
                 if (index > 0) Spacer(Modifier.width(8.dp))
-                HmTitleBarButton(menu.icon, menu.label, menu.onClick, backdrop = backdrop)
+                HmTitleBarButton(menu.icon, menu.label, menu.onClick, enabled = menu.enabled, backdrop = backdrop)
             }
             if (overflow.isNotEmpty()) {
                 if (shown.isNotEmpty()) Spacer(Modifier.width(8.dp))
                 var open by remember { mutableStateOf(false) }
                 Box {
                     HmTitleBarButton(HmIcon.More, "More", { open = true }, backdrop = backdrop)
-                    HmDropdownMenu(open, { open = false }, overflow.map { HmMenuItem(it.label, it.onClick, icon = it.icon) })
+                    HmDropdownMenu(open, { open = false }, overflow.map { HmMenuItem(it.label, it.onClick, it.enabled, icon = it.icon) })
                 }
             }
         }
