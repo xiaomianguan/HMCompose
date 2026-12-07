@@ -102,6 +102,9 @@ enum class HmIcon(val harmonyCodePoint: Int, internal val fallback: String) {
     List(0xF0069, "M12 4 A8 8 0 1 1 12 20 A8 8 0 1 1 12 4"), // list_bullet · solar list · mingcute list_check
     Menu(0xF013F, "M12 4 A8 8 0 1 1 12 20 A8 8 0 1 1 12 4"), // line_3_horizontal · solar hamburger-menu · mingcute menu
     Palette(0xF0125, "M12 4 A8 8 0 1 1 12 20 A8 8 0 1 1 12 4"), // paintpalette · solar palette · mingcute palette
+    Window(0xF068D, "M12 4 A8 8 0 1 1 12 20 A8 8 0 1 1 12 4"), // smal_window_playback · solar to-pip · mingcute app_window
+    Power(0xF0036, "M12 4 A8 8 0 1 1 12 20 A8 8 0 1 1 12 4"), // power · solar power · mingcute power
+    Stop(0xF0075, "M12 4 A8 8 0 1 1 12 20 A8 8 0 1 1 12 4"), // square · solar stop · mingcute stop
 }
 
 fun interface HmIconSet {
