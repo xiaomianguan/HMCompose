@@ -5,6 +5,8 @@ import android.os.Build
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.asComposeRenderEffect
 
+internal actual val layerBlurAvailable: Boolean = Build.VERSION.SDK_INT >= 31
+
 internal actual fun progressiveBlurEffect(startY: Float, vp: Float, strength: Float, width: Float, height: Float): RenderEffect? {
     if (Build.VERSION.SDK_INT < 33) return null
     fun pass(dx: Float, dy: Float): android.graphics.RenderEffect {

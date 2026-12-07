@@ -11,6 +11,9 @@ import androidx.compose.ui.graphics.RenderEffect
  */
 internal expect fun progressiveBlurEffect(startY: Float, vp: Float, strength: Float, width: Float, height: Float): RenderEffect?
 
+/** Whether a layer's blur ([androidx.compose.ui.graphics.BlurEffect]) draws: not before Android 12. */
+internal expect val layerBlurAvailable: Boolean
+
 /** The shader source; `dir` selects the pass. Sigma stops are the measured profile (vp). */
 internal val ProgressiveBlurShader: String by lazy { buildString {
     appendLine("uniform shader content;")

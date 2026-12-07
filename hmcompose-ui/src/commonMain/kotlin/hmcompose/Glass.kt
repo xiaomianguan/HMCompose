@@ -122,7 +122,8 @@ object HmGlassDefaults {
  */
 @Composable
 internal fun Modifier.hmGlassFill(backdrop: HmBackdropState?, shape: Shape, material: HmGlassMaterial): Modifier {
-    if (backdrop == null) return this.background(material.fallback, shape)
+    // Without layer blur (Android 11 and older) the sample would be the content beneath, sharp.
+    if (backdrop == null || (!layerBlurAvailable && material.blurRadius > 0.dp)) return this.background(material.fallback, shape)
     val sample = rememberGraphicsLayer()
     val cache = remember { SampleCache() }
     var measured by remember { mutableStateOf(Offset.Zero) }

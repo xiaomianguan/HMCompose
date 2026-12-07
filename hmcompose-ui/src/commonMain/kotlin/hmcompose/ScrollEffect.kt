@@ -228,14 +228,18 @@ internal fun Modifier.hmGradientBlur(
             clipRect(top = cut.toFloat(), bottom = end) { drawLayer(band) }
         } else {
             // Without runtime shaders (Android 12): one blur level at half resolution, masked to the
-            // measured profile.
+            // measured profile. Without any layer blur (Android 11 and older) the same band is the
+            // page color alone, a frosted scrim in the profile's shape: the sharp content under the
+            // title would otherwise show through it at 85%.
             val half = IntSize(ceil(bandSize.width / BlurDownsample).toInt(), ceil(bandSize.height / BlurDownsample).toInt())
             val sigma = Levels[1] * vp / BlurDownsample
             val radius = max(0f, (sigma - 0.5f) / 0.57735f)
             source.renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
             source.record(half) {
                 drawRect(page)
-                scale(1f / BlurDownsample, 1f / BlurDownsample, pivot = Offset.Zero) { drawLayer(content) }
+                if (layerBlurAvailable) {
+                    scale(1f / BlurDownsample, 1f / BlurDownsample, pivot = Offset.Zero) { drawLayer(content) }
+                }
             }
             masked.compositingStrategy = CompositingStrategy.Offscreen
             masked.pivotOffset = Offset.Zero
