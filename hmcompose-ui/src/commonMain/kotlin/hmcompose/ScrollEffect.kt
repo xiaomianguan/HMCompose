@@ -226,20 +226,28 @@ internal fun Modifier.hmGradientBlur(
             // Skia's runtime-shader filters paint beyond their layer (clamped edge pixels); keep the
             // effect inside its band.
             clipRect(top = cut.toFloat(), bottom = end) { drawLayer(band) }
+        } else if (!layerBlurAvailable) {
+            // No layer blur at all (Android 11 and older): the blurred layer would be the sharp content
+            // at 85%, under the title. The page color instead, opaque through the title bar, then
+            // fading out where the blur would have.
+            val bar = barBottom().coerceIn(0f, end)
+            drawRect(
+                Brush.verticalGradient(
+                    0f to page.copy(alpha = k), bar / end to page.copy(alpha = k), 1f to page.copy(alpha = 0f),
+                    startY = 0f, endY = end,
+                ),
+                size = Size(size.width, end),
+            )
         } else {
             // Without runtime shaders (Android 12): one blur level at half resolution, masked to the
-            // measured profile. Without any layer blur (Android 11 and older) the same band is the
-            // page color alone, a frosted scrim in the profile's shape: the sharp content under the
-            // title would otherwise show through it at 85%.
+            // measured profile.
             val half = IntSize(ceil(bandSize.width / BlurDownsample).toInt(), ceil(bandSize.height / BlurDownsample).toInt())
             val sigma = Levels[1] * vp / BlurDownsample
             val radius = max(0f, (sigma - 0.5f) / 0.57735f)
             source.renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
             source.record(half) {
                 drawRect(page)
-                if (layerBlurAvailable) {
-                    scale(1f / BlurDownsample, 1f / BlurDownsample, pivot = Offset.Zero) { drawLayer(content) }
-                }
+                scale(1f / BlurDownsample, 1f / BlurDownsample, pivot = Offset.Zero) { drawLayer(content) }
             }
             masked.compositingStrategy = CompositingStrategy.Offscreen
             masked.pivotOffset = Offset.Zero
