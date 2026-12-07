@@ -190,7 +190,8 @@ fun HmLoadingDialog(
                     HmLoadingProgress(Modifier.align(Alignment.TopEnd).offset(y = 29.67.dp), size = 40.dp)
                 }
             },
-            // The untitled alert's 37.33vp from the message baseline (53.33vp) to the buttons'.
+            // Button baseline 37.33vp below the text baseline (the untitled alert's message-to-buttons distance);
+            // the text baseline is 53.33vp into the 72vp box above (Verification.md, loading dialog).
             buttonsBelowContent = (53.33 + 37.33 - 72).dp,
         )
     }
