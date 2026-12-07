@@ -231,9 +231,10 @@ internal fun Modifier.hmGradientBlur(
             // at 85%, under the title. The page color instead, opaque through the title bar, then
             // fading out where the blur would have.
             val bar = barBottom().coerceIn(0f, end)
+            val barStop = if (end > 0f) bar / end else 0f
             drawRect(
                 Brush.verticalGradient(
-                    0f to page.copy(alpha = k), bar / end to page.copy(alpha = k), 1f to page.copy(alpha = 0f),
+                    0f to page.copy(alpha = k), barStop to page.copy(alpha = k), 1f to page.copy(alpha = 0f),
                     startY = 0f, endY = end,
                 ),
                 size = Size(size.width, end),
