@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -91,6 +92,8 @@ fun HmTextField(
     error: String? = null,
     maxLength: Int? = null,
     showCounter: Boolean = false,
+    /** The software keyboard's type and action, for example a number pad. */
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
 ) {
     val colors = HmTheme.colors
     val typography = HmTheme.typography
@@ -109,6 +112,7 @@ fun HmTextField(
             modifier = fieldModifier.then(if (search) Modifier.padding(vertical = 8.dp) else Modifier).alpha(if (enabled) 1f else 0.4f),
             enabled = enabled,
             singleLine = singleLine || password,
+            keyboardOptions = keyboardOptions,
             visualTransformation = transformation,
             textStyle = style.copy(color = colors.text, fontFamily = style.fontFamily ?: typography.fontFamily),
             cursorBrush = SolidColor(colors.link),
