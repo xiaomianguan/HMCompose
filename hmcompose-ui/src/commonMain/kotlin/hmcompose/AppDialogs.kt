@@ -156,8 +156,8 @@ fun HmProgressDialog(
         DialogCard(
             modifier, null, null, buttons, onDismissRequest,
             content = {
-                // 12vp from the text's baseline to the bar: about 8vp clear below the descenders.
-                HmText(message, Modifier.fillMaxWidth().baselineSlot(38.67.dp, trailing = 12.dp), color = colors.text, maxLines = 3)
+                // 16vp from the text's baseline to the bar: 12vp clear below the descenders.
+                HmText(message, Modifier.fillMaxWidth().baselineSlot(38.67.dp, trailing = 16.dp), color = colors.text, maxLines = 3)
                 HmProgress(progress, Modifier.fillMaxWidth())
             },
             // The buttons' baseline 32vp below the bar: the same clear space above their text as an
