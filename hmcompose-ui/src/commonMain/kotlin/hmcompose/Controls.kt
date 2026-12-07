@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -66,6 +67,8 @@ fun HmButton(
     style: HmButtonStyle = HmButtonStyle.Filled,
     small: Boolean = false,
     destructive: Boolean = false,
+    /** The capsule spans the width [modifier] gives it (ArkUI `Button` with a percentage width), not its text's. */
+    fillWidth: Boolean = false,
 ) {
     val colors = HmTheme.colors
     val accent = if (destructive) colors.danger else colors.brand
@@ -99,7 +102,8 @@ fun HmButton(
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.defaultMinSize(minHeight = if (small) 28.dp else 40.dp)
+            Modifier.then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
+                .defaultMinSize(minHeight = if (small) 28.dp else 40.dp)
                 .clip(CircleShape)
                 .background(container)
                 .then(if (focused) Modifier.border(1.dp, colors.link, CircleShape) else Modifier)

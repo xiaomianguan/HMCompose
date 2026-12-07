@@ -138,6 +138,36 @@ fun HmConfirmDialog(
 }
 
 /**
+ * A determinate progress dialog in [HmLoadingDialog]'s form: the start-aligned 16fp [message] on the
+ * untitled message baseline (38.67vp), the linear progress bar under it spanning the same width as
+ * the text, then the alert dialog's text [buttons] (none: the 24vp bottom of a buttonless card).
+ * Tapping the mask doesn't dismiss it; the system back gesture calls [onDismissRequest].
+ */
+@Composable
+fun HmProgressDialog(
+    visible: Boolean,
+    message: String,
+    progress: Float,
+    buttons: List<HmDialogButton> = emptyList(),
+    onDismissRequest: () -> Unit = {},
+) {
+    val colors = HmTheme.colors
+    DialogHost(visible, onDismissRequest, dismissOnMask = false) { modifier ->
+        DialogCard(
+            modifier, null, null, buttons, onDismissRequest,
+            content = {
+                // 12vp from the text's baseline to the bar: about 8vp clear below the descenders.
+                HmText(message, Modifier.fillMaxWidth().baselineSlot(38.67.dp, trailing = 12.dp), color = colors.text, maxLines = 3)
+                HmProgress(progress, Modifier.fillMaxWidth())
+            },
+            // The buttons' baseline 32vp below the bar: the same clear space above their text as an
+            // untitled alert has between its message and its buttons.
+            buttonsBelowContent = 32.dp,
+        )
+    }
+}
+
+/**
  * ArkUI `LoadingDialog`: a 96vp card with a 16fp [message] and a 40vp loading spinner at the end.
  * Tapping the mask doesn't dismiss it; the system back gesture calls [onDismissRequest].
  */
