@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -89,6 +90,7 @@ private fun Modifier.hmScrollbarImpl(
     val alpha = remember { Animatable(0f) }
     val dark = HmTheme.dark
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val transitioning = LocalHmNavTransitioning.current
     LaunchedEffect(Unit) {
         var shown = false
         // collectLatest: scrolling again cancels a pending hold/fade-out.
@@ -101,15 +103,13 @@ private fun Modifier.hmScrollbarImpl(
                 if (!shown) {
                     snapshotFlow { scrollable() }.first { it }
                     shown = true
-                    // Natively the flash comes ≈600ms after the page appears, once its transition is
-                    // over (which also keeps it from re-rendering a page mid-transition).
-                    val start = withFrameMillis { it }
-                    while (withFrameMillis { it } - start < 600) Unit
+                    // Natively the flash comes once the page's transition is over (≈600ms after it appears);
+                    // this also keeps it from re-rendering a page mid-transition.
+                    transitioning?.let { t -> snapshotFlow { t.value }.first { !it } }
                     alpha.animateTo(1f, tween(200, easing = Sharp))
                 }
                 if (alpha.value > 0f) {
-                    val start = withFrameMillis { it }
-                    while (withFrameMillis { it } - start < 2000) Unit
+                    delay(2000) // a timer, not a per-frame poll
                     alpha.animateTo(0f, tween(250, easing = Sharp))
                 }
             }

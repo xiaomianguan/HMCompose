@@ -286,6 +286,31 @@ From here on the reference is the first-party apps on the emulator (`com.huawei.
 | List row press (Settings) | 10% black on a 16vp-rounded row inset 4vp, on within a frame, off within a frame or two | press color now appears within a frame and clears over ≈50ms |
 | Large sheet (Files privacy sheet) | top 8vp below the status bar; slides on a critically damped spring | `HmSheetSize.Large` now reaches the status bar + 8vp |
 | Title-bar blur performance (Moto G54) | — | variable-radius Gaussian shader at half resolution: 11ms median frame, 10.7% janky frames while scrolling (3% without the effect); the first layered implementation ran at 27–53ms |
+| Segment buttons (Contacts, SegmentButtonV2) | 40vp track, pill inset 3vp; dark: #666666 pill, white label (the original SegmentButton put near-white text on a light pill) | within 0.5–0.6% of a native SegmentButtonV2 page in both modes |
+| Title-bar button press (Gallery) | no tint; icon fades toward 40% while held, back in ≈170ms | same |
+| Tab bar press (Gallery) | bar stretches ≈3vp toward the touch, springs back | same, as a transform (no relayout, no re-blur) |
+| Button press (Files) | 10% black within ≈80ms, cleared in ≈80ms | same |
+
+Frame rates on a Moto G54 (Android 15, 120Hz: an 8.3ms deadline per frame), `dumpsys gfxinfo` during each animation, after this round's fixes. "Janky" counts frames that missed their deadline. The median spans input to frame completion, so with the render thread pipelined it can exceed 8.3ms on time.
+
+| Animation | Before | After |
+| --- | --- | --- |
+| Scroll under the title-bar blur | 27–53ms median, 50–98% janky | 11ms median, ≈11% janky (3% without the effect) |
+| Alert / select / confirm dialog | 24 / 18 / 16ms, 44 / 34 / 34% janky | 12–14ms, 12–21% janky |
+| Menu, bottom sheet | 14 / 13ms, 20 / 22% janky | 9–11ms, 2–4% janky |
+| Segment slides, switch, radio | 12–13ms, 8–28% janky | 9–11ms, 0% janky |
+| Page push / pop | 20 / 15ms, 46 / 38% janky | 12–15ms, 5–18% janky (the first frame composes the new page) |
+| Bottom tab switch (sample app), swiper | a 60–100ms frame on every tab switch | 8–11ms, ≈4% janky; the slowest frame on a revisited tab is 16–30ms |
+
+What made the difference:
+
+- **Cached shadows:** the shadows of animated overlays are cached in an offscreen layer instead of being re-blurred every frame.
+- **Stable glass samples:** a glass surface under an animated transform samples from its untransformed position, so its blur isn't re-recorded every frame.
+- **Static glass:** the tab bar keeps a plain shadow.
+- **Page transitions:** pages render into cached layers only during a transition, and the part of the lower page that the upper page covers isn't drawn.
+- **Sample tabs:** a visited tab stays composed, as ArkUI `Tabs` keeps its pages, instead of being rebuilt on every switch. The Icons grid is lazy, one row per item.
+- **Title-bar blur:** a half-resolution variable-radius shader.
+- **Scroll bar:** its first flash waits for the page transition to end.
 
 ## Not yet verified
 

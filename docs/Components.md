@@ -178,7 +178,12 @@ fun HmSegmentButton(items: List<String>, selectedIndex: Int, onSelect: (Int) -> 
     modifier: Modifier = Modifier, style: HmSegmentStyle = HmSegmentStyle.Tab)
 ```
 
-ArkUI advanced `SegmentButton` (single selection). `Tab` shows a white pill on a gray track; `Capsule` a brand pill with white text. The pill slides with ArkUI's `springMotion(0.347, 0.99)`.
+ArkUI `SegmentButtonV2` (single selection), the version first-party apps use (Contacts). It has a 40vp track with the selected pill inset 3vp.
+
+- **`Tab`:** a white pill (dark: #666666) on a #0C000000 track (dark: white at 10%). The selected label is black (dark: white).
+- **`Capsule`:** a brand pill with a white label.
+- **Unselected labels:** 70% black (dark: 70% white).
+- **Motion:** the pill slides with ArkUI's `springMotion(0.347, 0.99)`.
 
 ### HmRating
 
@@ -416,7 +421,7 @@ fun HmTitleBarButton(icon: HmIcon, description: String, onClick: () -> Unit, mod
     enabled: Boolean = true, backdrop: HmBackdropState? = null)
 ```
 
-The 40vp circular glass button used in title bars.
+The 40vp circular glass button used in title bars. As on Gallery's title-bar buttons, pressing adds no tint. The icon fades toward 40% opacity while pressed and returns within about 200ms of release.
 
 ### HmBottomTabs
 
@@ -432,6 +437,8 @@ The floating bottom tabs of first-party apps (HdsTabs `barFloatingStyle`, as in 
 
 - **The bar:** clear glass, the content beneath blurred at σ ≈ 11vp under about 35% white. In dark mode it's essentially clear blurred glass. `HmGlassDefaults.regular()` gives bare ArkUI's denser `ImmersiveMaterial` bar.
 - **The mask:** behind the bar, content fades toward `maskColor` (black in dark mode) over about 55vp above the navigation area. It reaches about 70% there (dark: about 50%) and about 80% at the screen's edge. There's no blur in the mask.
+
+Pressing stretches the bar toward the finger: the end nearest the touch moves out about 3vp, and it springs back on release, as in Gallery.
 
 `content` receives padding that clears the bar.
 

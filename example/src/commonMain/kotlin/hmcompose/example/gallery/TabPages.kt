@@ -18,6 +18,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
+import hmcompose.HmSubHeader
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
@@ -34,10 +38,30 @@ internal fun IconsPage(padding: PaddingValues) {
         item {
             HmSegmentButton(listOf("Symbol", "Solar", "MingCute"), settings.iconPack, { settings.iconPack = it }, Modifier.fillMaxWidth(), style = HmSegmentStyle.Capsule)
         }
-        section(IconPackNames[settings.iconPack]) {
-            HmCard(Modifier.fillMaxWidth()) {
-                FlowRow(Modifier.padding(8.dp), maxItemsInEachRow = 4) {
-                    HmIcon.entries.forEach { icon ->
+        // One lazy item per row of four, so only the visible rows compose (all 61 icons in one item
+        // took ≈100ms to compose on the tab's first frame).
+        item(key = "icons-header") { HmSubHeader(IconPackNames[settings.iconPack]) }
+        val rows = HmIcon.entries.chunked(4)
+        rows.forEachIndexed { index, row ->
+            item(key = "icons-$index") {
+                val top = if (index == 0) 20.dp else 0.dp
+                val bottom = if (index == rows.lastIndex) 20.dp else 0.dp
+                Row(
+                    Modifier.fillMaxWidth()
+                        // Close the list's 12dp item spacing so the rows read as one card under the header.
+                        .layout { measurable, constraints ->
+                            val gap = 12.dp.roundToPx()
+                            val placeable = measurable.measure(constraints)
+                            layout(placeable.width, placeable.height - gap) { placeable.place(0, -gap) }
+                        }
+                        .background(HmTheme.colors.listCard, RoundedCornerShape(top, top, bottom, bottom))
+                        .padding(
+                            start = 8.dp, end = 8.dp,
+                            top = if (index == 0) 8.dp else 0.dp,
+                            bottom = if (index == rows.lastIndex) 8.dp else 0.dp,
+                        ),
+                ) {
+                    row.forEach { icon ->
                         Column(
                             Modifier.weight(1f).padding(vertical = 12.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -47,6 +71,7 @@ internal fun IconsPage(padding: PaddingValues) {
                             HmText(icon.name, style = HmTheme.typography.caption, color = HmTheme.colors.secondaryText, maxLines = 1)
                         }
                     }
+                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }

@@ -137,7 +137,7 @@ fun BoxScope.HmPopupTip(
                         modifier
                             .graphicsLayer { this.alpha = alpha; translationY = slide }
                             .onGloballyPositioned { bubbleBounds = it.boundsInRoot() }
-                            .hmShadowLayer(24.dp, shape, Shadow(16.dp, Color(if (dark) 0x40000000 else 0x1F000000), offset = DpOffset(0.dp, 4.dp)))
+                            .hmShadowLayer(36.dp, shape, Shadow(16.dp, Color(if (dark) 0x40000000 else 0x1F000000), offset = DpOffset(0.dp, 4.dp)))
                             .clip(shape)
                             .background(if (dark) Color(0xFF3A3B3C) else Color(0xFFFAFAFA))
                             .padding(top = if (placement == HmPopupPlacement.Bottom) 8.dp else 0.dp, bottom = if (placement == HmPopupPlacement.Top) 8.dp else 0.dp)

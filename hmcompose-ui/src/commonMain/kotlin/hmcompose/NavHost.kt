@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -75,6 +76,8 @@ fun <T : Any> HmNavHost(
         transition = null
     }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val transitioning = remember { mutableStateOf(false) }
+    transitioning.value = current != null
     BoxWithConstraints(modifier.fillMaxSize()) {
         val width = constraints.maxWidth.toFloat()
         val direction = if (rtl) -1f else 1f
@@ -104,9 +107,19 @@ fun <T : Any> HmNavHost(
                                 val hidden = width * (1f - reveal()) / 2f
                                 if (rtl) clipRect(right = size.width - hidden) { this@drawWithContent.drawContent() }
                                 else clipRect(left = hidden) { this@drawWithContent.drawContent() }
+                            } else if (isUnder) {
+                                // Only the strip the upper page doesn't cover is drawn. Overdrawing both full pages
+                                // left a Moto G54 at 120Hz with 20–34% janky frames; clipped, 5–18%. The upper
+                                // page's edge is at width·(1−r) on screen; this page is shifted by −0.2·width·r.
+                                val r = reveal()
+                                val edge = width * (1f - 0.8f * r) + 1f
+                                val clipped: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit = {
+                                    this@drawWithContent.drawContent()
+                                    drawRect(Color.Black.copy(alpha = 0.1f * r))
+                                }
+                                if (rtl) clipRect(left = size.width - edge, block = clipped) else clipRect(right = edge, block = clipped)
                             } else {
                                 drawContent()
-                                if (isUnder) drawRect(Color.Black.copy(alpha = 0.1f * reveal()))
                             }
                         }
                         // Touches wait while the pages are visibly moving. The spring's invisible tail (98–100%)
@@ -127,16 +140,21 @@ fun <T : Any> HmNavHost(
                     // 8–11ms of GPU time per frame on a Moto G54). At rest pages render directly.
                     Box(
                         Modifier.fillMaxSize().graphicsLayer {
-                            compositingStrategy = if (current != null) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+                            compositingStrategy = if (current != null && CachesOffscreenLayers) CompositingStrategy.Offscreen else CompositingStrategy.Auto
                         },
                     ) {
-                        holder.SaveableStateProvider(entry) { content(entry) }
+                        CompositionLocalProvider(LocalHmNavTransitioning provides transitioning) {
+                            holder.SaveableStateProvider(entry) { content(entry) }
+                        }
                     }
                 }
             }
         }
     }
 }
+
+/** Whether the enclosing [HmNavHost] is mid-transition (pages appearing wait for it, e.g. scroll bars). */
+internal val LocalHmNavTransitioning = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.runtime.State<Boolean>?> { null }
 
 private class NavTransition<T>(val under: T, val over: T, val pop: Boolean)
 

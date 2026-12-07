@@ -18,9 +18,13 @@ import androidx.compose.ui.unit.Dp
  * Overlays scale and fade while they open and close; a plain `dropShadow` there is re-blurred on every
  * frame, which measured as the main cost of dialog animations on a Moto G54 (24ms median frames vs
  * 14ms without it). Inside a cached layer the blur happens once and the animation only transforms the
- * texture.
+ * texture. Only Android's renderer caches offscreen layers between frames; on Skia platforms an
+ * offscreen layer is redrawn every frame anyway, so there this is a plain `dropShadow`.
+ *
+ * [room] should cover the blur's visible reach: about twice its radius plus its offset.
  */
-internal fun Modifier.hmShadowLayer(room: Dp, shape: Shape, shadow: Shadow): Modifier = this
+internal fun Modifier.hmShadowLayer(room: Dp, shape: Shape, shadow: Shadow): Modifier =
+    if (!CachesOffscreenLayers) this.dropShadow(shape, shadow) else this
     .layout { measurable, constraints ->
         val r = room.roundToPx()
         val loose = Constraints(
@@ -35,3 +39,6 @@ internal fun Modifier.hmShadowLayer(room: Dp, shape: Shape, shadow: Shadow): Mod
     .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
     .padding(room)
     .dropShadow(shape, shadow)
+
+/** Whether the platform's renderer keeps offscreen layers cached between frames (Android's RenderNodes do). */
+internal expect val CachesOffscreenLayers: Boolean

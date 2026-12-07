@@ -12,6 +12,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.dropShadow
@@ -124,14 +126,23 @@ internal fun Modifier.hmGlassFill(backdrop: HmBackdropState?, shape: Shape, mate
     val sample = rememberGraphicsLayer()
     val cache = remember { SampleCache() }
     var measured by remember { mutableStateOf(Offset.Zero) }
-    // An animating overlay (dialogs scale while opening) provides its untransformed position: the
-    // transformed one changes every frame and would re-blur the sample (and re-render the cached
-    // shadow layer) on every frame of the animation.
-    val fixed = LocalHmGlassOrigin.current
+    var coords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    // Inside an animated surface (a dialog or menu that scales while opening), the fill works from the
+    // surface's untransformed position plus its own offset within it: the transformed position changes
+    // every frame and would re-blur the sample (and re-render the cached shadow layer) every frame.
+    val root = LocalHmGlassRoot.current
     return this
-        .onGloballyPositioned { measured = it.positionInRoot() }
+        .onGloballyPositioned { measured = it.positionInRoot(); coords = it }
         .drawBehind {
-            val origin = fixed?.invoke() ?: measured
+            val inner = root?.inner
+            val own = coords
+            val origin = if (root != null && inner != null && own != null && inner.isAttached && own.isAttached) {
+                root.outer + inner.localPositionOf(own, Offset.Zero)
+            } else {
+                measured
+            }
+            // A translation-only motion (the menu's drift) just shifts the cached sample.
+            val shift = root?.translation?.invoke() ?: Offset.Zero
             val version = backdrop.version // redraw whenever the backdrop is re-recorded
             val radius = material.blurRadius.toPx()
             val pad = ceil(radius * 2).toInt()
@@ -166,7 +177,7 @@ internal fun Modifier.hmGlassFill(backdrop: HmBackdropState?, shape: Shape, mate
             }
             val clip = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawBehind)) }
             clipPath(clip) {
-                drawLayer(sample)
+                translate(-shift.x, -shift.y) { drawLayer(sample) }
                 drawRect(material.overlay)
             }
         }
@@ -201,7 +212,7 @@ internal fun GlassSurface(
 ) {
     val shadow = if (material.shadowColor.alpha > 0f) {
         val shadow = Shadow(material.shadowRadius, material.shadowColor, offset = DpOffset(0.dp, material.shadowOffset))
-        if (cacheShadow) Modifier.hmShadowLayer(material.shadowRadius + material.shadowOffset, shape, shadow)
+        if (cacheShadow) Modifier.hmShadowLayer(material.shadowRadius * 2 + material.shadowOffset, shape, shadow)
         else Modifier.dropShadow(shape, shadow)
     } else {
         Modifier
@@ -213,8 +224,27 @@ internal fun GlassSurface(
     )
 }
 
-/** Overrides where [hmGlassFill] thinks it is (root coordinates), for surfaces under an animated transform. */
-internal val LocalHmGlassOrigin = androidx.compose.runtime.staticCompositionLocalOf<(() -> Offset)?> { null }
+/**
+ * A surface under an animated transform (see [hmGlassTransform]): its untransformed root position,
+ * the coordinates inside the transform, and the transform's current translation.
+ */
+@androidx.compose.runtime.Stable
+internal class HmGlassRoot {
+    var outer by mutableStateOf(Offset.Zero)
+    var inner: LayoutCoordinates? = null
+    var translation: (() -> Offset)? = null
+}
+
+internal val LocalHmGlassRoot = androidx.compose.runtime.staticCompositionLocalOf<HmGlassRoot?> { null }
+
+/**
+ * Wraps [layer] (an animated graphicsLayer) so glass fills inside sample the backdrop from their
+ * untransformed position. Provide [root] with [LocalHmGlassRoot] around the content.
+ */
+internal fun Modifier.hmGlassTransform(root: HmGlassRoot, layer: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit): Modifier = this
+    .onGloballyPositioned { root.outer = it.positionInRoot() }
+    .graphicsLayer(layer)
+    .onGloballyPositioned { root.inner = it }
 
 /** Resolution divisor for glass blurs (see [hmGlassFill]). */
 private const val GlassDownsample = 4f

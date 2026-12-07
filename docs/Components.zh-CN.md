@@ -178,7 +178,12 @@ fun HmSegmentButton(items: List<String>, selectedIndex: Int, onSelect: (Int) -> 
     modifier: Modifier = Modifier, style: HmSegmentStyle = HmSegmentStyle.Tab)
 ```
 
-ArkUI 高级组件 `SegmentButton`（单选）。`Tab` 样式在灰色轨道上显示白色选中块；`Capsule` 样式为品牌色选中块配白色文字。选中块以 ArkUI 的 `springMotion(0.347, 0.99)` 滑动。
+ArkUI `SegmentButtonV2`（单选），即第一方应用（联系人）使用的版本。轨道高 40vp，选中块内缩 3vp。
+
+- **`Tab`：**#0C000000 轨道（深色为 10% 白色）上的白色选中块（深色为 #666666），选中文字为黑色（深色为白色）。
+- **`Capsule`：**品牌色选中块配白色文字。
+- **未选中文字：**70% 黑色（深色为 70% 白色）。
+- **动效：**选中块以 ArkUI 的 `springMotion(0.347, 0.99)` 滑动。
 
 ### HmRating
 
@@ -416,7 +421,7 @@ fun HmTitleBarButton(icon: HmIcon, description: String, onClick: () -> Unit, mod
     enabled: Boolean = true, backdrop: HmBackdropState? = null)
 ```
 
-标题栏中使用的 40vp 圆形玻璃按钮。
+标题栏中使用的 40vp 圆形玻璃按钮。与图库的标题栏按钮一致，按下时不着色：图标在按住时淡至约 40% 不透明度，松手后约 200ms 内恢复。
 
 ### HmBottomTabs
 
@@ -432,6 +437,8 @@ fun HmBottomTabs(items: List<HmNavigationItem>, selectedIndex: Int, onSelect: (I
 
 - **标签栏：**通透的玻璃，下方内容以 σ 约 11vp 模糊，上方叠加约 35% 白色；深色模式下基本为通透的模糊玻璃。`HmGlassDefaults.regular()` 则为原生 ArkUI 更厚重的 `ImmersiveMaterial` 标签栏。
 - **遮罩：**标签栏后方的内容在导航栏区域上方约 55vp 内渐变为 `maskColor`（深色模式为黑色），在导航栏区域处约 70%（深色约 50%），屏幕边缘约 80%。遮罩不含模糊。
+
+按下时标签栏向手指方向拉伸，靠近触点的一端外移约 3vp，松手后回弹，与图库一致。
 
 `content` 接收用于避开标签栏的内边距。
 

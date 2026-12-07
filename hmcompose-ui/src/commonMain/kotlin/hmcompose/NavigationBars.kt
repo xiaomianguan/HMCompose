@@ -47,6 +47,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.ui.unit.LayoutDirection
@@ -312,24 +315,30 @@ fun HmFloatingTabBar(
     // the end nearest the touch moving out ≈3vp over ≈130ms, and it springs back on release.
     val press = remember { MutableInteractionSource() }
     val pressed by press.collectIsPressedAsState()
-    val stretch by animateFloatAsState(if (pressed) 1f else 0f, spring(dampingRatio = 1f, stiffness = 900f))
+    val stretchAnim = animateFloatAsState(if (pressed) 1f else 0f, spring(dampingRatio = 1f, stiffness = 900f))
+    val stretch = { stretchAnim.value }
     var touchFraction by remember { mutableFloatStateOf(0.5f) }
+    // The stretch is a scale about the far edge (a transform, not a layout change), and the glass
+    // samples from the bar's untransformed position, so pressing re-lays out and re-blurs nothing.
+    val glassRoot = remember { HmGlassRoot() }
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
         val width = HmBottomTabsDefaults.barWidth(items.size, maxWidth - HmBottomTabsDefaults.BarSideMargin * 2)
-        val extra = 3.6.dp * stretch
-        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-        HmGlass(
+        val widthPx = with(density) { width.toPx() }
+        val extraPx = with(density) { 3.6.dp.toPx() }
+        CompositionLocalProvider(LocalHmGlassRoot provides glassRoot) { HmGlass(
             backdrop,
             Modifier
-                .offset(x = extra * (touchFraction - 0.5f) * (if (rtl) -1f else 1f))
-                .width(width + extra).height(HmBottomTabsDefaults.BarHeight)
+                .hmGlassTransform(glassRoot) {
+                    // Both ends together move out 3.6vp, split by where the touch landed (absolute coordinates).
+                    scaleX = 1f + extraPx * stretch() / widthPx
+                    transformOrigin = TransformOrigin(1f - touchFraction, 0.5f)
+                }
+                .width(width).height(HmBottomTabsDefaults.BarHeight)
                 .pointerInput(Unit) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            val down = event.changes.firstOrNull { it.pressed && !it.previousPressed } ?: continue
-                            touchFraction = (down.position.x / size.width).coerceIn(0f, 1f)
-                        }
+                    // Only the gesture's first finger decides where the bar stretches.
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        touchFraction = (down.position.x / size.width).coerceIn(0f, 1f)
                     }
                 },
             CircleShape,
@@ -368,7 +377,7 @@ fun HmFloatingTabBar(
                     }
                 }
             }
-        }
+        } }
     }
 }
 

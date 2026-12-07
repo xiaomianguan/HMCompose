@@ -129,10 +129,15 @@ fun BoxScope.HmDropdownMenu(
             val gap = with(density) { 8.dp.roundToPx() }
             Layout(
                 content = {
-                    // Its untransformed position, so the glass sample isn't re-blurred every frame of the scale.
-                    var surfaceOrigin by remember { mutableStateOf(Offset.Zero) }
-                    CompositionLocalProvider(LocalHmGlassOrigin provides { surfaceOrigin }) { MenuSurface(
-                        modifier.onGloballyPositioned { surfaceOrigin = it.positionInRoot() }.graphicsLayer {
+                    // Glass samples from the untransformed position, shifted by the drift (see hmGlassTransform).
+                    val glassRoot = remember { HmGlassRoot() }
+                    glassRoot.translation = {
+                        val fromEnd = endAligned == ltr
+                        val (dx, dy) = menuDrift(elapsed.value)
+                        with(density) { Offset((if (fromEnd) -dx else dx).dp.toPx(), dy.dp.toPx()) }
+                    }
+                    CompositionLocalProvider(LocalHmGlassRoot provides glassRoot) { MenuSurface(
+                        modifier.hmGlassTransform(glassRoot) {
                             this.alpha = alpha.value
                             scaleX = scale.value
                             scaleY = scale.value

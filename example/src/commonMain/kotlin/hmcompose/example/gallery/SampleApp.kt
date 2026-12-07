@@ -17,6 +17,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.key
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.graphics.Color
 import hmcompose.HmBottomTabs
 import hmcompose.HmIcon
@@ -94,6 +96,7 @@ fun SampleApp(
     HmTheme(dark = dark, icons = icons) {
         CompositionLocalProvider(LocalNavigator provides navigator, LocalSettings provides settings, LocalToast provides toast) {
             val holder = rememberSaveableStateHolder()
+            val visited = remember { mutableStateListOf<Int>() }
             var tab by rememberSaveable { mutableIntStateOf(initialTab) }
             // HarmonyOS page transitions, back handling, and per-page saved state.
             HmNavHost(listOf<Any>(RootEntry) + navigator.stack, onBack = navigator::pop) { entry ->
@@ -101,13 +104,26 @@ fun SampleApp(
                 Box(Modifier.fillMaxSize().background(HmTheme.colors.background)) {
                     if (entry == RootEntry) {
                         HmBottomTabs(TabItems, tab, { tab = it }) { padding ->
-                            holder.SaveableStateProvider(tab) {
-                                when (tab) {
-                                    0 -> HomePage(padding)
-                                    1 -> IconsPage(padding)
-                                    2 -> ColorsPage(padding)
-                                    else -> SettingsPage(padding)
+                            // Like ArkUI Tabs, a page stays composed once visited; only the selected one is
+                            // measured and placed. Rebuilding a page on every switch cost a 60–100ms frame.
+                            if (tab !in visited) visited += tab
+                            Layout(content = {
+                                visited.forEach { page ->
+                                    // One Box per page, so each page is exactly one measurable.
+                                    key(page) { Box {
+                                        holder.SaveableStateProvider(page) {
+                                            when (page) {
+                                                0 -> HomePage(padding)
+                                                1 -> IconsPage(padding)
+                                                2 -> ColorsPage(padding)
+                                                else -> SettingsPage(padding)
+                                            }
+                                        }
+                                    } }
                                 }
+                            }) { measurables, constraints ->
+                                val placeable = measurables[visited.indexOf(tab)].measure(constraints)
+                                layout(placeable.width, placeable.height) { placeable.place(0, 0) }
                             }
                         }
                     } else {

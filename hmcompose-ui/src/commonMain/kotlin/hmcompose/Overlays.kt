@@ -225,12 +225,12 @@ internal fun DialogHost(
                 onExited()
             }
         }
-        // The card's untransformed position, for its glass sample (see LocalHmGlassOrigin).
-        var cardOrigin by remember { mutableStateOf(Offset.Zero) }
+        // Glass inside the card samples from its untransformed position (see hmGlassTransform).
+        val glassRoot = remember { HmGlassRoot() }
         Box(Modifier.fillMaxSize()) {
             Scrim(mask.value, if (dismissOnMask) onDismissRequest else null)
-            CompositionLocalProvider(LocalHmGlassOrigin provides { cardOrigin }) { card(
-                Modifier.align(Alignment.Center).onGloballyPositioned { cardOrigin = it.positionInRoot() }.graphicsLayer {
+            CompositionLocalProvider(LocalHmGlassRoot provides glassRoot) { card(
+                Modifier.align(Alignment.Center).hmGlassTransform(glassRoot) {
                     this.alpha = alpha.value
                     scaleX = scale.value
                     scaleY = scale.value
@@ -286,7 +286,7 @@ internal fun DialogCard(
     Column(
         modifier.padding(horizontal = 16.dp).widthIn(max = 400.dp).fillMaxWidth()
             .semantics { dialog() }
-            .hmShadowLayer(48.dp, shape, Shadow(32.dp, Color(if (dark) 0x40000000 else 0x1A000000), offset = DpOffset(0.dp, 8.dp)))
+            .hmShadowLayer(72.dp, shape, Shadow(32.dp, Color(if (dark) 0x40000000 else 0x1A000000), offset = DpOffset(0.dp, 8.dp)))
             // Measured against Gallery's dialogs: the card color at ≈91.5% over the content beneath,
             // blurred at σ ≈ 10vp (fit rms ≈1 level).
             .hmGlassFill(LocalHmRootBackdrop.current, shape, dialogMaterial(dark))
