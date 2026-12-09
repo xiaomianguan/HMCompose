@@ -46,6 +46,8 @@ import androidx.compose.runtime.currentCompositionLocalContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -215,8 +217,8 @@ enum class HmDialogAlignment { Default, Center, Bottom }
 /** The alignment of every dialog below; see [HmDialogAlignment]. */
 val LocalHmDialogAlignment = staticCompositionLocalOf { HmDialogAlignment.Default }
 
-/** The height a dialog card may take (inside the insets and margins); a short one scrolls its title too. */
-internal val LocalDialogRoom = staticCompositionLocalOf { Dp.Infinity }
+/** Whether the card has little room (inside the insets and margins): its title then scrolls too. */
+internal val LocalDialogTight = compositionLocalOf { false }
 
 /** Below this room the title scrolls with the content, so a text field keeps some space (landscape, keyboard up). */
 private val TightDialogRoom = 280.dp
@@ -267,9 +269,14 @@ internal fun DialogHost(
             }
             val insets = WindowInsets.safeDrawing
             val density = LocalDensity.current
-            val room = maxHeight - with(density) { (insets.getTop(density) + insets.getBottom(density)).toDp() } - 32.dp
+            // Derived, so an inset animation (the keyboard) recomposes the dialog only when this flips.
+            val tight by remember(maxHeight, density) {
+                derivedStateOf {
+                    maxHeight - with(density) { (insets.getTop(density) + insets.getBottom(density)).toDp() } - 32.dp < TightDialogRoom
+                }
+            }
             Scrim(mask.value, if (dismissOnMask) onDismissRequest else null)
-            CompositionLocalProvider(LocalHmGlassRoot provides glassRoot, LocalDialogRoom provides room) { card(
+            CompositionLocalProvider(LocalHmGlassRoot provides glassRoot, LocalDialogTight provides tight) { card(
                 // The card keeps 16vp clear of the status bar and of the navigation bar or keyboard;
                 // taller content scrolls inside it (see DialogCard).
                 Modifier.align(if (bottom) Alignment.BottomCenter else Alignment.Center)
@@ -340,19 +347,21 @@ internal fun DialogCard(
             .clickable(remember { MutableInteractionSource() }, indication = null) {}
             .padding(horizontal = 24.dp),
     ) {
-        var last = 0.dp
-        fun Modifier.baseline(at: Dp): Modifier {
-            val m = baselineSlot(at - last)
-            last = at
-            return m
+        // Each text sits at a fixed baseline from the card's top; every slot is placed by its distance
+        // from the baseline above it (layouts here end at their last baseline).
+        val messageAt = if (title != null) messageBaseline else 38.67.dp
+        val lastAt = when {
+            message != null -> messageAt
+            title != null -> titleBaseline
+            else -> 0.dp
         }
-        val tight = LocalDialogRoom.current < TightDialogRoom
+        val tight = LocalDialogTight.current
         @Composable
         fun Title() {
             if (title != null) {
                 HmText(
                     title,
-                    Modifier.fillMaxWidth().baseline(titleBaseline),
+                    Modifier.fillMaxWidth().baselineSlot(titleBaseline),
                     style = HmTheme.typography.body.copy(
                         fontSize = with(density) { 20.dp.toSp() },
                         fontWeight = FontWeight.Bold,
@@ -368,7 +377,7 @@ internal fun DialogCard(
         // maximum height (small screens, landscape, the keyboard up), as in ArkUI's dialogs. With very
         // little room the title scrolls too.
         if (message != null || content != null || tight) {
-            // Text here ends its layout at the last baseline (see baseline()), so descenders draw below it:
+            // Text here ends its layout at the last baseline (baselineSlot), so descenders draw below it:
             // the scroller, which clips, gets that much more room, and hands it back to the buttons.
             val descent = 8.dp
             Column(
@@ -387,7 +396,7 @@ internal fun DialogCard(
                     androidx.compose.foundation.text.BasicText(
                         message,
                         // Measured: without a title the message baseline sits 38.67vp down, the buttons' 76vp, with 30.67vp below.
-                        Modifier.fillMaxWidth().baseline(if (title != null) messageBaseline else 38.67.dp),
+                        Modifier.fillMaxWidth().baselineSlot(messageAt - if (title != null) titleBaseline else 0.dp),
                         style = HmTheme.typography.body.copy(
                             color = colors.text,
                             fontWeight = messageWeight,
@@ -425,7 +434,7 @@ internal fun DialogCard(
                         HmText(
                             button.text,
                             Modifier.baselineSlot(
-                                buttonsBelowContent ?: ((if (title == null && message != null) 76.dp else 108.7.dp) - last),
+                                buttonsBelowContent ?: ((if (title == null && message != null) 76.dp else 108.7.dp) - lastAt),
                                 trailing = if (title == null && message != null) 30.67.dp else trailing,
                             ),
                             style = HmTheme.typography.body.copy(fontWeight = FontWeight.Medium),
