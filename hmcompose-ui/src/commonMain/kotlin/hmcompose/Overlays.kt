@@ -368,7 +368,19 @@ internal fun DialogCard(
         // maximum height (small screens, landscape, the keyboard up), as in ArkUI's dialogs. With very
         // little room the title scrolls too.
         if (message != null || content != null || tight) {
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            // Text here ends its layout at the last baseline (see baseline()), so descenders draw below it:
+            // the scroller, which clips, gets that much more room, and hands it back to the buttons.
+            val descent = 8.dp
+            Column(
+                Modifier.weight(1f, fill = false)
+                    .layout { m, c ->
+                        val d = descent.roundToPx()
+                        val p = m.measure(c.copy(maxHeight = if (c.hasBoundedHeight) c.maxHeight + d else c.maxHeight))
+                        layout(p.width, (p.height - d).coerceAtLeast(0)) { p.place(0, 0) }
+                    }
+                    .verticalScroll(rememberScrollState())
+                    .padding(bottom = descent),
+            ) {
                 if (tight) Title()
                 if (message != null) {
                     var singleLine by remember(message) { mutableStateOf(true) }
