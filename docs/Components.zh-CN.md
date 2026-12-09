@@ -633,6 +633,8 @@ fun HmAlertDialog(visible: Boolean, onDismissRequest: () -> Unit, title: String?
 
 ArkUI `showAlertDialog`：圆角 32vp 的卡片，距屏幕两侧 16vp，下方为 #33000000 蒙层。
 
+所有对话框的位置由 `LocalHmDialogAlignment` 决定（`HmDialogAlignment.Default`、`Center`、`Bottom`）。`Default` 与 ArkUI 一致：手机上（窗口宽度小于 600vp）位于底部，距导航栏或键盘 16vp；更宽的窗口居中。
+
 - 文字排布在固定基线上，单行消息居中。只有消息时使用单独测量的布局。
 - `content`（输入框、网格等）与 `HmSelectDialog` 的列表一样放在标题和消息下方：距上方最后一条基线 21.67vp，按钮基线在其下方 33vp。
 - 打开时从 0.4 倍沿略有回弹的弹簧放大，自卡片下方生长而出；关闭时缩小并淡出。

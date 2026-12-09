@@ -13,6 +13,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -170,7 +171,7 @@ data class HmDialogButton(val text: String, val onClick: () -> Unit, val destruc
 
 /**
  * ArkUI `AlertDialog` (`showAlertDialog`). Measured on HarmonyOS 7: 16vp side margins (328vp on a
- * 360vp screen, max 400vp), centered in the window, 32vp radius, translucent light material (#F3F5F4)
+ * 360vp screen, max 400vp), placed by [LocalHmDialogAlignment] (bottom on phones), 32vp radius, translucent light material (#F3F5F4)
  * with a 1vp light rim and soft shadow over a #33000000 mask. Baselines sit 35.3vp (20fp bold title),
  * 71.3vp (16fp message) and 108.7vp (16fp medium text buttons) from the top, with 30vp below the
  * buttons; two buttons are split by a 1×24vp divider. A single-line message is centered, longer
@@ -202,7 +203,17 @@ fun HmAlertDialog(
     }
 }
 
-/** Mask, motion, and back handling shared by every centered dialog. */
+/**
+ * Where dialogs sit, as ArkUI's `DialogAlignment`. [Default] is ArkUI's default: at the bottom on a phone
+ * (a window under 600vp wide), floating 16vp above the navigation bar or the keyboard, and centered on
+ * wider windows.
+ */
+enum class HmDialogAlignment { Default, Center, Bottom }
+
+/** The alignment of every dialog below; see [HmDialogAlignment]. */
+val LocalHmDialogAlignment = staticCompositionLocalOf { HmDialogAlignment.Default }
+
+/** Mask, motion, and back handling shared by every dialog. */
 @Composable
 internal fun DialogHost(
     visible: Boolean,
@@ -239,10 +250,20 @@ internal fun DialogHost(
         }
         // Glass inside the card samples from its untransformed position (see hmGlassTransform).
         val glassRoot = remember { HmGlassRoot() }
-        Box(Modifier.fillMaxSize()) {
+        val alignment = LocalHmDialogAlignment.current
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val bottom = when (alignment) {
+                HmDialogAlignment.Bottom -> true
+                HmDialogAlignment.Center -> false
+                HmDialogAlignment.Default -> maxWidth < 600.dp
+            }
             Scrim(mask.value, if (dismissOnMask) onDismissRequest else null)
             CompositionLocalProvider(LocalHmGlassRoot provides glassRoot) { card(
-                Modifier.align(Alignment.Center).hmGlassTransform(glassRoot) {
+                (if (bottom) {
+                    Modifier.align(Alignment.BottomCenter)
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                        .padding(bottom = 16.dp)
+                } else Modifier.align(Alignment.Center)).hmGlassTransform(glassRoot) {
                     this.alpha = alpha.value
                     scaleX = scale.value
                     scaleY = scale.value
