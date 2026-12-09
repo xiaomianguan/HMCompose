@@ -633,7 +633,7 @@ fun HmAlertDialog(visible: Boolean, onDismissRequest: () -> Unit, title: String?
 
 ArkUI `showAlertDialog`: a 32vp-radius card 16vp from the screen edges over a #33000000 mask.
 
-Every dialog follows `LocalHmDialogAlignment` (`HmDialogAlignment.Default`, `Center`, `Bottom`). `Default` is ArkUI's: at the bottom on phones (windows under 600vp wide), 16vp above the navigation bar or keyboard, and centered on wider windows.
+Every dialog follows `LocalHmDialogAlignment` (`HmDialogAlignment.Default`, `Center`, `Bottom`). `Default` is ArkUI's: at the bottom on phones (windows under 600vp wide), 16vp above the navigation bar or keyboard, and centered on wider windows. The card stays 16vp clear of the status bar too; when it runs out of height the title and buttons stay put and the message and content scroll between them (with very little room, under 280vp, the title scrolls too).
 
 - Text sits on fixed baselines, and a single-line message is centered. A dialog with only a message has its own measured layout.
 - `content` (a text field, a grid) goes under the title and message as in `HmSelectDialog`: 21.67vp below the last baseline above it, with the button baseline 33vp below it.

@@ -12,6 +12,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -213,6 +215,12 @@ enum class HmDialogAlignment { Default, Center, Bottom }
 /** The alignment of every dialog below; see [HmDialogAlignment]. */
 val LocalHmDialogAlignment = staticCompositionLocalOf { HmDialogAlignment.Default }
 
+/** The height a dialog card may take (inside the insets and margins); a short one scrolls its title too. */
+internal val LocalDialogRoom = staticCompositionLocalOf { Dp.Infinity }
+
+/** Below this room the title scrolls with the content, so a text field keeps some space (landscape, keyboard up). */
+private val TightDialogRoom = 280.dp
+
 /** Mask, motion, and back handling shared by every dialog. */
 @Composable
 internal fun DialogHost(
@@ -257,13 +265,17 @@ internal fun DialogHost(
                 HmDialogAlignment.Center -> false
                 HmDialogAlignment.Default -> maxWidth < 600.dp
             }
+            val insets = WindowInsets.safeDrawing
+            val density = LocalDensity.current
+            val room = maxHeight - with(density) { (insets.getTop(density) + insets.getBottom(density)).toDp() } - 32.dp
             Scrim(mask.value, if (dismissOnMask) onDismissRequest else null)
-            CompositionLocalProvider(LocalHmGlassRoot provides glassRoot) { card(
-                (if (bottom) {
-                    Modifier.align(Alignment.BottomCenter)
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
-                        .padding(bottom = 16.dp)
-                } else Modifier.align(Alignment.Center)).hmGlassTransform(glassRoot) {
+            CompositionLocalProvider(LocalHmGlassRoot provides glassRoot, LocalDialogRoom provides room) { card(
+                // The card keeps 16vp clear of the status bar and of the navigation bar or keyboard;
+                // taller content scrolls inside it (see DialogCard).
+                Modifier.align(if (bottom) Alignment.BottomCenter else Alignment.Center)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))
+                    .padding(vertical = 16.dp)
+                    .hmGlassTransform(glassRoot) {
                     this.alpha = alpha.value
                     scaleX = scale.value
                     scaleY = scale.value
@@ -334,35 +346,48 @@ internal fun DialogCard(
             last = at
             return m
         }
-        if (title != null) {
-            HmText(
-                title,
-                Modifier.fillMaxWidth().baseline(titleBaseline),
-                style = HmTheme.typography.body.copy(
-                    fontSize = with(density) { 20.dp.toSp() },
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                ),
-                color = colors.text,
-                maxLines = 2,
-            )
-        }
-        if (message != null) {
-            var singleLine by remember(message) { mutableStateOf(true) }
-            androidx.compose.foundation.text.BasicText(
-                message,
-                // Measured: without a title the message baseline sits 38.67vp down, the buttons' 76vp, with 30.67vp below.
-                Modifier.fillMaxWidth().baseline(if (title != null) messageBaseline else 38.67.dp),
-                style = HmTheme.typography.body.copy(
+        val tight = LocalDialogRoom.current < TightDialogRoom
+        @Composable
+        fun Title() {
+            if (title != null) {
+                HmText(
+                    title,
+                    Modifier.fillMaxWidth().baseline(titleBaseline),
+                    style = HmTheme.typography.body.copy(
+                        fontSize = with(density) { 20.dp.toSp() },
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                    ),
                     color = colors.text,
-                    fontWeight = messageWeight,
-                    fontFamily = HmTheme.typography.fontFamily,
-                    textAlign = if (singleLine) TextAlign.Center else TextAlign.Start,
-                ),
-                onTextLayout = { singleLine = it.lineCount <= 1 },
-            )
+                    maxLines = 2,
+                )
+            }
         }
-        content?.invoke(this)
+        if (!tight) Title()
+        // The title and buttons stay put; the message and content scroll when the card reaches its
+        // maximum height (small screens, landscape, the keyboard up), as in ArkUI's dialogs. With very
+        // little room the title scrolls too.
+        if (message != null || content != null || tight) {
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                if (tight) Title()
+                if (message != null) {
+                    var singleLine by remember(message) { mutableStateOf(true) }
+                    androidx.compose.foundation.text.BasicText(
+                        message,
+                        // Measured: without a title the message baseline sits 38.67vp down, the buttons' 76vp, with 30.67vp below.
+                        Modifier.fillMaxWidth().baseline(if (title != null) messageBaseline else 38.67.dp),
+                        style = HmTheme.typography.body.copy(
+                            color = colors.text,
+                            fontWeight = messageWeight,
+                            fontFamily = HmTheme.typography.fontFamily,
+                            textAlign = if (singleLine) TextAlign.Center else TextAlign.Start,
+                        ),
+                        onTextLayout = { singleLine = it.lineCount <= 1 },
+                    )
+                }
+                content?.invoke(this)
+            }
+        }
         if (buttons.isNotEmpty()) {
             Row(
                 Modifier.fillMaxWidth().layout { m, c ->
