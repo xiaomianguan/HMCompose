@@ -175,6 +175,10 @@ data class HmDialogButton(val text: String, val onClick: () -> Unit, val destruc
  * 71.3vp (16fp message) and 108.7vp (16fp medium text buttons) from the top, with 30vp below the
  * buttons; two buttons are split by a 1×24vp divider. A single-line message is centered, longer
  * ones start-aligned. Motion is described below the function.
+ *
+ * [content] (a custom body: a text field, a grid) goes under the title and message as `SelectDialog`
+ * lays out its rows: starting 21.67vp below the last baseline above it (24vp from the top without
+ * one), with the buttons' baseline 33vp below it.
  */
 @Composable
 fun HmAlertDialog(
@@ -186,7 +190,15 @@ fun HmAlertDialog(
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     DialogHost(visible, onDismissRequest) { modifier ->
-        DialogCard(modifier, title, message, buttons, onDismissRequest, content)
+        DialogCard(
+            modifier, title, message, buttons, onDismissRequest,
+            content = content?.let { body ->
+                {
+                    Column(Modifier.fillMaxWidth().padding(top = if (title != null || message != null) 21.67.dp else 24.dp)) { body() }
+                }
+            },
+            buttonsBelowContent = if (content != null) 33.dp else null,
+        )
     }
 }
 

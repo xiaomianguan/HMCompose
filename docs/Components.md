@@ -634,6 +634,7 @@ fun HmAlertDialog(visible: Boolean, onDismissRequest: () -> Unit, title: String?
 ArkUI `showAlertDialog`: a 32vp-radius card 16vp from the screen edges over a #33000000 mask.
 
 - Text sits on fixed baselines, and a single-line message is centered. A dialog with only a message has its own measured layout.
+- `content` (a text field, a grid) goes under the title and message as in `HmSelectDialog`: 21.67vp below the last baseline above it, with the button baseline 33vp below it.
 - It opens from 0.4× on a spring that overshoots slightly, growing from just below the card. It closes by shrinking and fading.
 - Tapping a button calls its action and then `onDismissRequest`.
 - The system back gesture also dismisses it.
