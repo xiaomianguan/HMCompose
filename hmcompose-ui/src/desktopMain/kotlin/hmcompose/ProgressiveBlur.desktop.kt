@@ -10,6 +10,8 @@ private val effect by lazy { RuntimeEffect.makeForShader(ProgressiveBlurShader) 
 
 internal actual val layerBlurAvailable: Boolean = true
 
+internal actual val layerFiltersOnlyNewEffects: Boolean = false
+
 internal actual fun progressiveBlurEffect(startY: Float, vp: Float, strength: Float, width: Float, height: Float): RenderEffect? {
     fun pass(dx: Float, dy: Float, input: ImageFilter?): ImageFilter {
         val builder = RuntimeShaderBuilder(effect).apply {

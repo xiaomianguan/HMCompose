@@ -14,6 +14,9 @@ internal expect fun progressiveBlurEffect(startY: Float, vp: Float, strength: Fl
 /** Whether a layer's blur ([androidx.compose.ui.graphics.BlurEffect]) draws: not before Android 12. */
 internal expect val layerBlurAvailable: Boolean
 
+/** Android 12.0: a layer's effect is applied again only when the effect object changes. */
+internal expect val layerFiltersOnlyNewEffects: Boolean
+
 /** The shader source; `dir` selects the pass. Sigma stops are the measured profile (vp). */
 internal val ProgressiveBlurShader: String by lazy { buildString {
     appendLine("uniform shader content;")

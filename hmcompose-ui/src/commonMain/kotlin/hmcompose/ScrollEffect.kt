@@ -245,7 +245,11 @@ internal fun Modifier.hmGradientBlur(
             val half = IntSize(ceil(bandSize.width / BlurDownsample).toInt(), ceil(bandSize.height / BlurDownsample).toInt())
             val sigma = Levels[1] * vp / BlurDownsample
             val radius = max(0f, (sigma - 0.5f) / 0.57735f)
-            source.renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
+            // Android 12.0 filters a layer again only when its effect object changes, not its content
+            // (12L fixed it): there a new, imperceptibly different blur each time the band is drawn, or it
+            // keeps its first frame (the page color).
+            val nudge = if (layerFiltersOnlyNewEffects && cache.flip.also { cache.flip = !it }) 0.001f else 0f
+            source.renderEffect = BlurEffect(radius + nudge, radius + nudge, TileMode.Clamp)
             source.record(half) {
                 drawRect(page)
                 scale(1f / BlurDownsample, 1f / BlurDownsample, pivot = Offset.Zero) { drawLayer(content) }
@@ -276,6 +280,7 @@ private class BrushCache {
     var key: BrushKey? = null
     var fxKey: FxKey? = null
     var fx: androidx.compose.ui.graphics.RenderEffect? = null
+    var flip = false
     var fallbackMask: Brush = Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
     var wash: Brush = Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
 }
