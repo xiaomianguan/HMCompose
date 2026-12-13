@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 
@@ -60,7 +61,19 @@ data class HmTypography(
     val bodyM: TextStyle = TextStyle(fontSize = 14.sp),
     val caption: TextStyle = TextStyle(fontSize = 12.sp),
     val fontFamily: FontFamily = FontFamily.Default,
-)
+    /**
+     * The text locale for [fontFamily]. HarmonyOS Sans has no curly quotes (U+2018/2019/201C/201D).
+     * Android's fallback picks them by the text's locales, and a phone whose language list
+     * includes Chinese hands them to the CJK font: full-width quotes in English text
+     * ("can’ t"). Only the app's own language leaves them to the Latin system face, while
+     * Chinese text keeps its full-width punctuation. null: the platform's list.
+     */
+    val localeList: LocaleList? = null,
+) {
+    /** [style] in this typography's family and locale, where it sets neither. */
+    fun applyTo(style: TextStyle): TextStyle =
+        style.copy(fontFamily = style.fontFamily ?: fontFamily, localeList = style.localeList ?: localeList)
+}
 
 private val LocalColors = staticCompositionLocalOf { hmLightColors() }
 private val LocalDark = staticCompositionLocalOf { false }
@@ -103,7 +116,7 @@ fun HmText(
     BasicText(
         text = text,
         modifier = modifier,
-        style = style.copy(color = color, fontFamily = style.fontFamily ?: HmTheme.typography.fontFamily),
+        style = HmTheme.typography.applyTo(style.copy(color = color)),
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
     )

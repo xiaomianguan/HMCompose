@@ -114,7 +114,7 @@ fun HmTextField(
             singleLine = singleLine || password,
             keyboardOptions = keyboardOptions,
             visualTransformation = transformation,
-            textStyle = style.copy(color = colors.text, fontFamily = style.fontFamily ?: typography.fontFamily),
+            textStyle = typography.applyTo(style.copy(color = colors.text)),
             cursorBrush = SolidColor(colors.link),
             decorationBox = { input ->
                 Row(

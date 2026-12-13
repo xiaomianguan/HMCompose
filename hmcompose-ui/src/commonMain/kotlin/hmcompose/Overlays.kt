@@ -401,6 +401,7 @@ internal fun DialogCard(
                             color = colors.text,
                             fontWeight = messageWeight,
                             fontFamily = HmTheme.typography.fontFamily,
+                            localeList = HmTheme.typography.localeList,
                             textAlign = if (singleLine) TextAlign.Center else TextAlign.Start,
                         ),
                         onTextLayout = { singleLine = it.lineCount <= 1 },

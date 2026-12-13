@@ -27,6 +27,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.intl.Locale
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -190,5 +192,6 @@ internal fun defaultHmTypography(): HmTypography {
         val weight = FontWeight(step * 100)
         Font(resource, weight = weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)))
     }
-    return HmTypography(fontFamily = FontFamily(fonts))
+    // Only the app's language: see HmTypography.localeList.
+    return HmTypography(fontFamily = FontFamily(fonts), localeList = LocaleList(Locale.current))
 }
