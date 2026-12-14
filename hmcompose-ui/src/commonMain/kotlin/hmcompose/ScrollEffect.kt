@@ -67,6 +67,10 @@ enum class HmScrollEffect {
  *
  * [content] receives padding that places its first item below the title bar; give it to the
  * scrolling container as content padding (not as a modifier) so items can scroll underneath.
+ *
+ * [scrollOffset] is how far the content has scrolled from its top, in px, when the page knows it (a
+ * list that opens scrolled to a picked row moves without any nested scroll); negative: unknown, the
+ * scaffold tracks the scroll its content dispatches instead.
  */
 @Composable
 fun HmPageScaffold(
@@ -74,6 +78,7 @@ fun HmPageScaffold(
     modifier: Modifier = Modifier,
     scrollEffect: HmScrollEffect = HmScrollEffect.GradientBlur,
     background: Color = HmTheme.colors.background,
+    scrollOffset: () -> Float = { -1f },
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val density = LocalDensity.current
@@ -84,7 +89,9 @@ fun HmPageScaffold(
     // doesn't recompose the page.
     val fadePx = with(density) { 8.dp.toPx() }
     val enabled = scrollEffect != HmScrollEffect.None
-    val strength = remember(state, fadePx, enabled) { { if (enabled) (state.offset / fadePx).coerceIn(0f, 1f) else 0f } }
+    val strength = remember(state, fadePx, enabled, scrollOffset) {
+        { if (enabled) (scrollOffset().takeIf { it >= 0f } ?: state.offset).div(fadePx).coerceIn(0f, 1f) else 0f }
+    }
     Box(modifier.fillMaxSize().background(background)) {
         Box(
             Modifier.fillMaxSize()
