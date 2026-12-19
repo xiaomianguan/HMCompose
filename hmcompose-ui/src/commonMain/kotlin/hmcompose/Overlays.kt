@@ -75,6 +75,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.constrain
 import androidx.compose.ui.unit.sp
 import kotlin.math.sqrt
 import kotlinx.coroutines.delay
@@ -478,15 +479,21 @@ private fun dialogMaterial(dark: Boolean): HmGlassMaterial = HmGlassDefaults.reg
  */
 /**
  * A label that doesn't fit its width at full size gets [inset] each side (clear of the dividers) to
- * shrink into; one that fits is measured as before, so its size and place don't change.
+ * shrink into (autoSize, floor 9fp; below that an ellipsis); one that fits is measured with the
+ * same constraints as without this modifier, so its size and place don't change.
  */
 private fun Modifier.insetWhenTooLong(inset: Dp, fullWidth: () -> Int): Modifier = layout { measurable, constraints ->
-    val tooLong = constraints.hasBoundedWidth && fullWidth() > constraints.maxWidth
-    val px = if (tooLong) inset.roundToPx() else 0
-    val placeable = measurable.measure(
-        constraints.copy(minWidth = 0, maxWidth = (constraints.maxWidth - 2 * px).coerceAtLeast(0)),
-    )
-    layout(placeable.width + 2 * px, placeable.height) { placeable.place(px, 0) }
+    if (!constraints.hasBoundedWidth || fullWidth() <= constraints.maxWidth) {
+        // Fits: exactly as without this modifier.
+        val placeable = measurable.measure(constraints)
+        return@layout layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+    }
+    val px = inset.roundToPx()
+    val inner = (constraints.maxWidth - 2 * px).coerceAtLeast(0)
+    val placeable = measurable.measure(constraints.copy(minWidth = minOf(constraints.minWidth, inner), maxWidth = inner))
+    // The same slot as without the inset: the parent's min/max width still hold.
+    val size = constraints.constrain(androidx.compose.ui.unit.IntSize(placeable.width + 2 * px, placeable.height))
+    layout(size.width, size.height) { placeable.place(px, 0) }
 }
 
 internal fun Modifier.baselineSlot(distance: Dp, trailing: Dp = 0.dp): Modifier = layout { measurable, constraints ->
