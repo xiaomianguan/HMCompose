@@ -75,6 +75,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlin.math.sqrt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -432,15 +433,27 @@ internal fun DialogCard(
                             },
                         contentAlignment = Alignment.TopCenter,
                     ) {
-                        HmText(
+                        val style = HmTheme.typography.applyTo(
+                            HmTheme.typography.body.copy(
+                                fontWeight = FontWeight.Medium,
+                                color = if (button.destructive) colors.danger else colors.brand,
+                            ),
+                        )
+                        val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+                        // A label too long for its share (three or four buttons, long words) is set smaller,
+                        // as ArkUI's adaptive button text, before it is cut short; labels that fit are unchanged.
+                        androidx.compose.foundation.text.BasicText(
                             button.text,
-                            Modifier.baselineSlot(
+                            Modifier.insetWhenTooLong(6.dp) { measurer.measure(button.text, style, maxLines = 1).size.width }.baselineSlot(
                                 buttonsBelowContent ?: ((if (title == null && message != null) 76.dp else 108.7.dp) - lastAt),
                                 trailing = if (title == null && message != null) 30.67.dp else trailing,
                             ),
-                            style = HmTheme.typography.body.copy(fontWeight = FontWeight.Medium),
-                            color = if (button.destructive) colors.danger else colors.brand,
+                            style = style,
                             maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
+                                minFontSize = 9.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp,
+                            ),
                         )
                     }
                 }
@@ -463,6 +476,19 @@ private fun dialogMaterial(dark: Boolean): HmGlassMaterial = HmGlassDefaults.reg
  * Places the first baseline [distance] below the top and ends the layout [trailing] below the last
  * baseline, ignoring the font's ascent/descent (ArkUI dialog content is laid out on fixed baselines).
  */
+/**
+ * A label that doesn't fit its width at full size gets [inset] each side (clear of the dividers) to
+ * shrink into; one that fits is measured as before, so its size and place don't change.
+ */
+private fun Modifier.insetWhenTooLong(inset: Dp, fullWidth: () -> Int): Modifier = layout { measurable, constraints ->
+    val tooLong = constraints.hasBoundedWidth && fullWidth() > constraints.maxWidth
+    val px = if (tooLong) inset.roundToPx() else 0
+    val placeable = measurable.measure(
+        constraints.copy(minWidth = 0, maxWidth = (constraints.maxWidth - 2 * px).coerceAtLeast(0)),
+    )
+    layout(placeable.width + 2 * px, placeable.height) { placeable.place(px, 0) }
+}
+
 internal fun Modifier.baselineSlot(distance: Dp, trailing: Dp = 0.dp): Modifier = layout { measurable, constraints ->
     val placeable = measurable.measure(constraints.copy(minHeight = 0))
     val first = placeable[FirstBaseline].takeIf { it != AlignmentLine.Unspecified } ?: placeable.height
