@@ -219,6 +219,13 @@ enum class HmDialogAlignment { Default, Center, Bottom }
 /** The alignment of every dialog below; see [HmDialogAlignment]. */
 val LocalHmDialogAlignment = staticCompositionLocalOf { HmDialogAlignment.Default }
 
+/**
+ * Wraps each dialog's layer (mask and card, the whole window) when set: an app's own keyboard
+ * focus, Escape or accessibility handling for dialogs drawn in its window. The dialog's back
+ * handler is registered inside it. Null (the default) changes nothing.
+ */
+val LocalHmDialogLayer = staticCompositionLocalOf<(@Composable (content: @Composable () -> Unit) -> Unit)?> { null }
+
 /** Whether the card has little room (inside the insets and margins): its title then scrolls too. */
 internal val LocalDialogTight = compositionLocalOf { false }
 
@@ -233,8 +240,10 @@ internal fun DialogHost(
     dismissOnMask: Boolean = true,
     card: @Composable (Modifier) -> Unit,
 ) {
-    // The system back gesture dismisses the dialog, as with ArkUI's dialogs.
-    HmBackHandler(enabled = visible, onBack = onDismissRequest)
+    // The system back gesture dismisses the dialog, as with ArkUI's dialogs. Under a layer
+    // wrapper the handler goes inside it (an app may turn the page's own off while it shows).
+    val layer = LocalHmDialogLayer.current
+    HmBackHandler(enabled = visible && layer == null, onBack = onDismissRequest)
     // Like ArkUI, a dialog takes focus: the text field below loses it and the keyboard closes.
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     LaunchedEffect(visible) { if (visible) focus.clearFocus() }
@@ -263,37 +272,55 @@ internal fun DialogHost(
         // Glass inside the card samples from its untransformed position (see hmGlassTransform).
         val glassRoot = remember { HmGlassRoot() }
         val alignment = LocalHmDialogAlignment.current
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            val bottom = when (alignment) {
-                HmDialogAlignment.Bottom -> true
-                HmDialogAlignment.Center -> false
-                HmDialogAlignment.Default -> maxWidth < 600.dp
-            }
-            val insets = WindowInsets.safeDrawing
-            val density = LocalDensity.current
-            // Derived, so an inset animation (the keyboard) recomposes the dialog only when this flips.
-            val tight by remember(maxHeight, density) {
-                derivedStateOf {
-                    maxHeight - with(density) { (insets.getTop(density) + insets.getBottom(density)).toDp() } - 32.dp < TightDialogRoom
-                }
-            }
-            Scrim(mask.value, if (dismissOnMask) onDismissRequest else null)
-            CompositionLocalProvider(LocalHmGlassRoot provides glassRoot, LocalDialogTight provides tight) { card(
-                // The card keeps 16vp clear of the status bar and of the navigation bar or keyboard;
-                // taller content scrolls inside it (see DialogCard).
-                Modifier.align(if (bottom) Alignment.BottomCenter else Alignment.Center)
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))
-                    .padding(vertical = 16.dp)
-                    .hmGlassTransform(glassRoot) {
-                    this.alpha = alpha.value
-                    scaleX = scale.value
-                    scaleY = scale.value
-                    // Opening grows from just below the dialog (pivot ≈1.1× its height from the top);
-                    // closing shrinks about the center.
-                    transformOrigin = if (exiting) TransformOrigin.Center else TransformOrigin(0.5f, 1.1f)
-                },
-            ) }
+        if (layer != null) layer {
+            HmBackHandler(enabled = shown, onBack = onDismissRequest)
+            DialogLayer(alignment, mask, scale, alpha, exiting, glassRoot, dismissOnMask, onDismissRequest, card)
+        } else DialogLayer(alignment, mask, scale, alpha, exiting, glassRoot, dismissOnMask, onDismissRequest, card)
+    }
+}
+
+@Composable
+private fun DialogLayer(
+    alignment: HmDialogAlignment,
+    mask: Animatable<Float, *>,
+    scale: Animatable<Float, *>,
+    alpha: Animatable<Float, *>,
+    exiting: Boolean,
+    glassRoot: HmGlassRoot,
+    dismissOnMask: Boolean,
+    onDismissRequest: () -> Unit,
+    card: @Composable (Modifier) -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val bottom = when (alignment) {
+            HmDialogAlignment.Bottom -> true
+            HmDialogAlignment.Center -> false
+            HmDialogAlignment.Default -> maxWidth < 600.dp
         }
+        val insets = WindowInsets.safeDrawing
+        val density = LocalDensity.current
+        // Derived, so an inset animation (the keyboard) recomposes the dialog only when this flips.
+        val tight by remember(maxHeight, density) {
+            derivedStateOf {
+                maxHeight - with(density) { (insets.getTop(density) + insets.getBottom(density)).toDp() } - 32.dp < TightDialogRoom
+            }
+        }
+        Scrim(mask.value, if (dismissOnMask) onDismissRequest else null)
+        CompositionLocalProvider(LocalHmGlassRoot provides glassRoot, LocalDialogTight provides tight) { card(
+            // The card keeps 16vp clear of the status bar and of the navigation bar or keyboard;
+            // taller content scrolls inside it (see DialogCard).
+            Modifier.align(if (bottom) Alignment.BottomCenter else Alignment.Center)
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))
+                .padding(vertical = 16.dp)
+                .hmGlassTransform(glassRoot) {
+                this.alpha = alpha.value
+                scaleX = scale.value
+                scaleY = scale.value
+                // Opening grows from just below the dialog (pivot ≈1.1× its height from the top);
+                // closing shrinks about the center.
+                transformOrigin = if (exiting) TransformOrigin.Center else TransformOrigin(0.5f, 1.1f)
+            },
+        ) }
     }
 }
 
