@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "hmcompose.example"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
     defaultConfig {
         applicationId = "hmcompose.example"
         minSdk = 24

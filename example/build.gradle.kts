@@ -10,7 +10,7 @@ kotlin {
     jvm("desktop")
     android {
         namespace = "hmcompose.example.shared"
-        compileSdk = 37
+        compileSdk { version = release(37) { minorApiLevel = 2 } }
         minSdk = 24
     }
     sourceSets {
